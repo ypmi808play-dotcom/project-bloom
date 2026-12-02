@@ -1,0 +1,43 @@
+id,name,tags,rarity,cost,base,scale_stat,scale_rate,effect,effect_value,heat,starter,text
+S01,発声練習,song,common,1,8,sing,0.08,none,0,0,1,基本の発声。毎日の積み重ね。
+S02,腹式呼吸のロングトーン,song,common,1,5,sing,0.06,breath,1,0,1,息 +1。
+S03,音階をなぞる,song,common,1,7,sing,0.08,keep_flow,0,0,1,流れを保つ。
+S04,ハミングで整える,song,common,0,3,sing,0.04,tension_minus,1,0,1,緊張 -1。
+S05,歌詞を声に出して読む,song,common,1,5,sing,0.05,next_mult,1.5,0,0,次のメニューの得点 x1.5。
+S06,マイクとの距離をつかむ,song,common,1,10,sing,0.10,none,0,0,0,
+S07,ブレスの位置を決める,song,common,1,6,sing,0.06,keep_flow,0,0,0,流れを保つ。
+S08,サビだけ通す,song,uncommon,2,16,sing,0.12,none,0,0,0,
+S09,ハモリを合わせる,song,uncommon,2,12,sing,0.10,flow_plus,1,0,0,流れ +1（通常の加算とは別）。
+S10,声を遠くへ飛ばす,song,uncommon,2,13,sing,0.10,none,0,0.10,0,熱量 +0.10。
+S11,高音へのチャレンジ,song,uncommon,2,20,sing,0.15,none,0,0,0,
+S12,ささやくように歌う,song|heart,uncommon,1,8,resonance,0.08,none,0,0,0,歌と心の2タグ。
+S13,一曲まるごと通す,song,rare,3,30,sing,0.20,none,0,0,0,
+S14,最後のロングトーン,song,rare,3,24,sing,0.18,none,0,0.20,0,熱量 +0.20。
+D01,ストレッチ,dance,common,0,2,dance,0.04,breath,1,0,1,息 +1。
+D02,基礎ステップ,dance,common,1,8,dance,0.08,none,0,0,1,
+D03,カウントを刻む,dance,common,1,6,dance,0.06,keep_flow,0,0,1,流れを保つ。
+D04,鏡の前でフォーム確認,dance,common,1,7,dance,0.07,next_mult,1.3,0,1,次のメニューの得点 x1.3。
+D05,体幹トレーニング,dance,common,1,5,composure,0.06,tension_minus,1,0,0,緊張 -1。
+D06,アイソレーション,dance,common,1,9,dance,0.09,none,0,0,0,
+D07,リズムキープ,dance,common,1,6,dance,0.06,keep_flow,0,0,0,流れを保つ。
+D08,フォーメーション移動,dance,uncommon,1,7,dance,0.06,flow_plus,1,0,0,流れ +1（通常の加算とは別）。
+D09,ターンを決める,dance,uncommon,2,16,dance,0.12,none,0,0,0,
+D10,振りを大きく,dance,uncommon,2,13,dance,0.10,none,0,0.10,0,熱量 +0.10。
+D11,ジャンプの着地,dance,uncommon,2,18,dance,0.14,none,0,0,0,
+D12,歌いながら踊る,dance|song,uncommon,2,14,dance,0.10,none,0,0,0,歌と踊りの2タグ。
+D13,全力のダンスブレイク,dance,rare,3,28,dance,0.20,none,0,0,0,
+D14,指先まで意識する,dance,rare,1,6,dance,0.06,next_mult,2.0,0,0,次のメニューの得点 x2.0。
+H01,深呼吸,heart,common,0,2,composure,0.04,tension_minus,1,0,1,緊張 -1。
+H02,笑顔の練習,heart,common,1,6,resonance,0.08,none,0,0,1,
+H03,客席を見渡す,heart,common,1,5,resonance,0.06,none,0,0.05,1,熱量 +0.05。
+H04,イメージトレーニング,heart,common,1,4,composure,0.05,next_mult,1.3,0,1,次のメニューの得点 x1.3。
+H05,手を振って応える,heart,common,1,7,resonance,0.07,none,0,0.05,0,熱量 +0.05。
+H06,「大丈夫」と言い聞かせる,heart,common,0,2,composure,0.05,tension_minus,2,0,0,緊張 -2。
+H07,手帳を読み返す,heart,common,1,3,composure,0.04,breath,2,0,0,息 +2。
+H08,仲間の歌を聴く,heart,common,1,6,resonance,0.06,flow_plus,1,0,0,流れ +1（通常の加算とは別）。
+H09,客席の一人と目を合わせる,heart,uncommon,1,8,resonance,0.10,none,0,0.10,0,熱量 +0.10。
+H10,MCで想いを話す,heart,uncommon,2,10,resonance,0.12,none,0,0.15,0,熱量 +0.15。
+H11,コール＆レスポンス,heart,rare,2,12,resonance,0.12,none,0,0.25,0,熱量 +0.25。
+H12,ここにいる全員へ,heart,rare,3,20,resonance,0.18,none,0,0.30,0,熱量 +0.30。
+X01,迷い,none,special,1,1,none,0,reset_flow,0,0,0,心模様が雨のとき手札に混ざる。流れを0に戻す。使わずに捨てると次ターンの息 -1。
+X02,ひらめき,heart,special,0,10,resonance,0.05,flow_plus,2,0,0,心模様が虹のとき手札に混ざる。流れ +2。

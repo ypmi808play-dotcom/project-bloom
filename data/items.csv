@@ -1,0 +1,14 @@
+id,kind,name,effect,value,condition,text
+O01,charm,使い込んだ譜面ファイル,tag_score_plus,2,tag=song,歌タグのメニューの得点 +2。
+O02,charm,すり減ったダンスシューズ,tag_score_plus,2,tag=dance,踊りタグのメニューの得点 +2。
+O03,charm,商店街のお守り袋,tension_start_minus,1,performance,本番開始時の緊張 -1。
+O04,charm,灯台のキーホルダー,heat_start_plus,0.10,live,学期末ライブ開始時の熱量 +0.10。
+O05,charm,クラスメイトの寄せ書き,score_plus_if_flow,3,flow>=3,流れが3以上のとき、メニューの得点 +3。
+O06,charm,地域FMのステッカー,heat_gain_plus,0.05,tag=heart,心タグのメニューの熱量上昇 +0.05。
+O07,charm,古いメトロノーム,first_turn_breath_plus,1,turn=1,1ターン目の息 +1。
+O08,charm,合格祈願の鉛筆,study_gain_mult,1.5,week_action=class,授業による学業の上昇 x1.5。
+I01,snack,はちみつレモン,breath_plus,2,battle,息 +2。
+I02,snack,おにぎり,breath_next_plus_and_tension_minus,1,battle,次のターンの息 +1、緊張 -1。
+I03,snack,スポーツドリンク,breath_plus_and_keep_flow,1,battle,息 +1。このターン中、流れが途切れない。
+I04,snack,のど飴,next_tag_mult,1.5,tag=song,次に使う歌タグのメニューの得点 x1.5。
+I05,snack,商店街のコロッケ,heat_plus,0.10,live,熱量 +0.10。
