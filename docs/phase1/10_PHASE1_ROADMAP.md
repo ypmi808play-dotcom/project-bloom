@@ -55,8 +55,8 @@ M5                                                      ████████
 
 | タスク | 状態 | 備考 |
 |---|---|---|
-| M0-1 Git | **一部完了** | `git init -b main`、Git LFS（3.8.1）をローカル有効化、`.gitignore`/`.gitattributes` 作成、全ファイルをステージ済み。**初回コミットはコミット作者（名前・メール）の確認待ち**（グローバル設定が未登録のため） |
-| M0-2 バックアップ | 未着手 | バックアップ先の決定待ち（P-06） |
+| M0-1 Git | **完了** | `git init -b main`、Git LFS（3.8.1）をローカル有効化、`.gitignore`/`.gitattributes` 作成。作者はリポジトリ単位で設定。初回コミット 3e7ff85 |
+| M0-2 バックアップ | **完了** | 非公開GitHubリポジトリ `ypmi808play-dotcom/project-bloom` に main をpush（HTTPS、Git Credential Manager） |
 | M0-3 ストレージ配置 | 案のとおり適用中 | `art_rough/` はGit管理外に設定済み |
 | M0-4 Unityプロジェクト | **保留** | リソース確認で NOT OK（RAM空き約2GB、別プロジェクトのBlenderレンダリング実行中）。空き確保後に作成 |
 | M0-5 リポジトリ構成 | 完了 | `tools/sim`, `tools/llm_bench`, `data/eval`, `art_rough` と各README |
