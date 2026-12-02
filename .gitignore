@@ -1,0 +1,72 @@
+# ===== PROJECT BLOOM =====
+
+# --- Unity (project lives in /game) ---
+/game/[Ll]ibrary/
+/game/[Tt]emp/
+/game/[Oo]bj/
+/game/[Bb]uild/
+/game/[Bb]uilds/
+/game/[Ll]ogs/
+/game/[Uu]ser[Ss]ettings/
+/game/[Mm]emoryCaptures/
+/game/[Rr]ecordings/
+/game/Assets/Plugins/Editor/JetBrains*
+/game/.vs/
+/game/.vscode/
+/game/.idea/
+/game/*.csproj
+/game/*.sln
+/game/*.slnx
+/game/*.user
+/game/*.pidb
+/game/*.booproj
+/game/*.svd
+/game/*.pdb
+/game/*.mdb
+/game/*.opendb
+/game/*.VC.db
+/game/*.apk
+/game/*.aab
+/game/*.unitypackage
+/game/crashlytics-build.properties
+/game/sysinfo.txt
+/game/Assets/AddressableAssetsData/*/*.bin*
+/game/Assets/StreamingAssets/aa.meta
+/game/Assets/StreamingAssets/aa/*
+
+# --- .NET (tools/sim etc.) ---
+bin/
+obj/
+*.suo
+TestResults/
+
+# --- Python (tools/llm_bench) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- Local-only data / large files ---
+/art_rough/
+/tools/llm_bench/results/
+*.gguf
+*.safetensors
+*.ckpt
+*.bin.part
+*.sqlite
+*.db
+!/data/eval/**/*.db
+
+# --- Secrets ---
+.env
+.env.*
+*.key
+secrets.*
+
+# --- OS / editors ---
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+*.swp
