@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ブルームノート UIモックアップ v0.1</title>
+<style>
+  :root{
+    --paper:#F6F1E7; --paper2:#EFE7D6; --ink:#23314F; --ink2:#5A6684;
+    --sakura:#E8A0A8; --wakaba:#8DB580; --focus:#D98A3D; --line:#D8CDB6;
+    --desk:#3B3F4A;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#2a2d35;font-family:"Yu Gothic UI","Hiragino Sans","Meiryo",sans-serif;color:var(--ink)}
+  nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;background:#1f2128;position:sticky;top:0;z-index:5}
+  nav button{background:#383c47;color:#e8e8ee;border:1px solid #4a4f5c;border-radius:4px;padding:6px 10px;font-size:13px;cursor:pointer}
+  nav button.on{background:var(--sakura);color:#2a2025;border-color:var(--sakura)}
+  .navnote{color:#9aa0ad;font-size:12px;padding:4px 14px;background:#1f2128}
+  .stage{padding:18px;margin:0 auto;overflow:hidden;box-sizing:border-box}
+  .fit{width:1280px;height:720px;transform-origin:0 0;flex-shrink:0}
+  .frame{flex-shrink:0;width:1280px;height:720px;background:var(--desk);position:relative;overflow:hidden;border-radius:6px;box-shadow:0 8px 30px #0008}
+  .screen{display:none;position:absolute;inset:0}
+  .screen.on{display:block}
+  /* notebook spread */
+  .spread{position:absolute;inset:28px 36px;display:flex;background:var(--paper);border-radius:6px;box-shadow:0 4px 0 var(--paper2),0 10px 24px #0006}
+  .spread::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(#0000,#0002 20%,#0002 80%,#0000)}
+  .page{flex:1;padding:28px 34px;position:relative;
+    background-image:repeating-linear-gradient(var(--paper) 0 31px,var(--line) 31px 32px);background-position:0 18px}
+  .page h2{font-size:18px;margin:0 0 10px;font-weight:700;letter-spacing:.05em}
+  .small{font-size:12px;color:var(--ink2)}
+  .weeks{display:flex;gap:6px;margin:6px 0 14px}
+  .wk{width:34px;height:34px;border:1.5px solid var(--ink2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;background:var(--paper)}
+  .wk.done{background:var(--paper2);color:var(--ink2)}
+  .wk.now{background:var(--ink);color:var(--paper)}
+  .wk.ev{border-color:var(--focus);color:var(--focus);font-weight:700}
+  .row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+  .lbl{width:54px}
+  .bar{width:180px;height:10px;border:1px solid var(--ink2);border-radius:5px;overflow:hidden;background:#fff8}
+  .bar i{display:block;height:100%;background:var(--wakaba)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 14px}
+  .stat{border:1.5px solid var(--ink2);border-radius:6px;padding:6px 8px;background:#fff9;text-align:center}
+  .stat b{display:block;font-size:22px}
+  .stat.inner{border-style:dashed}
+  .tagline{font-size:13px;margin:4px 0}
+  .idol{position:absolute;right:40px;top:60px;width:230px;height:400px}
+  .idol .head{width:110px;height:120px;border-radius:50% 50% 45% 45%;background:#2c3550;margin:0 auto;position:relative}
+  .idol .head::after{content:"";position:absolute;left:18px;top:22px;width:74px;height:84px;border-radius:45%;background:#f3e2d6}
+  .idol .pin{position:absolute;left:28px;top:30px;width:14px;height:5px;background:#c9a24a;border-radius:2px;z-index:2}
+  .idol .body{width:170px;height:260px;margin:-6px auto 0;border-radius:60px 60px 10px 10px;background:#e9dfc8;border:2px solid #cfc2a5}
+  .idol .cap{position:absolute;bottom:-26px;width:100%;text-align:center;font-size:12px;color:var(--ink2)}
+  .bubble{position:absolute;left:20px;top:60px;width:300px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.6}
+  .bubble::after{content:"";position:absolute;right:-12px;top:30px;border:6px solid transparent;border-left:8px solid var(--ink)}
+  .choices{position:absolute;left:20px;right:300px;bottom:30px}
+  .choices h3{font-size:13px;margin:10px 0 6px;color:var(--ink2);border-bottom:1px dashed var(--ink2)}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .b{border:1.5px solid var(--ink);background:#fff;border-radius:6px;padding:8px 12px;font-size:14px;cursor:pointer}
+  .b.sel{background:var(--ink);color:var(--paper)}
+  .b.go{background:var(--sakura);border-color:#b0646e;font-weight:700}
+  .corner{position:absolute;right:26px;top:22px;display:flex;gap:6px}
+  /* battle */
+  .battle{position:absolute;inset:0;background:linear-gradient(#2f3545,#22252e)}
+  .hud{position:absolute;left:24px;right:24px;top:18px;height:70px;background:var(--paper);border-radius:6px;padding:10px 16px;display:flex;align-items:center;gap:26px}
+  .hud .big{font-size:20px;font-weight:700}
+  .focus{border:2px solid var(--focus);color:var(--focus);border-radius:20px;padding:4px 12px;font-weight:700}
+  .dots{letter-spacing:2px;font-size:18px}
+  .staff{position:absolute;left:24px;right:24px;top:104px;height:150px;background:var(--paper);border-radius:6px;padding:12px 20px}
+  .lines{position:absolute;left:90px;right:20px;top:42px;height:80px;background:repeating-linear-gradient(#0000 0 15px,var(--ink2) 15px 16px)}
+  .note{position:absolute;top:22px;width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;box-shadow:0 2px 0 #0003}
+  .n-song{background:#6d86c9}.n-dance{background:#6aa66f}.n-heart{background:#d17f8b}
+  .flow{position:absolute;left:20px;top:44px;font-size:13px;text-align:center}
+  .flow b{display:block;font-size:30px;color:var(--focus)}
+  .mini{position:absolute;left:24px;bottom:150px;width:120px;height:120px;background:var(--paper);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2)}
+  .hand{position:absolute;left:200px;bottom:40px;display:flex;gap:18px}
+  .card{width:150px;height:200px;background:#fffdf7;border-radius:8px;border:1.5px solid var(--ink2);padding:10px;position:relative;cursor:pointer;
+     background-image:repeating-linear-gradient(#0000 0 23px,#e6dcc6 23px 24px);background-position:0 54px}
+  .card:hover{transform:translateY(-8px);box-shadow:0 8px 16px #0006}
+  .card .tag{font-size:12px;font-weight:700;color:#fff;border-radius:3px;padding:1px 6px}
+  .card .cost{position:absolute;right:10px;top:8px;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700}
+  .card .nm{font-size:16px;font-weight:700;margin-top:14px;line-height:1.5}
+  .card .ef{font-size:12px;color:var(--ink2);margin-top:8px}
+  .card .pv{position:absolute;bottom:10px;left:10px;right:10px;font-size:15px;font-weight:700;color:var(--focus)}
+  .card .pv small{color:#b55;font-size:11px;font-weight:400}
+  .side{position:absolute;right:24px;bottom:40px;width:220px;color:var(--paper);font-size:14px}
+  .side .breath{font-size:26px;letter-spacing:4px;color:#a9c7ef}
+  .items{position:absolute;left:24px;bottom:40px;width:150px;color:var(--paper);font-size:12px}
+  .chip{display:inline-block;background:var(--paper);color:var(--ink);border-radius:4px;padding:3px 6px;margin:2px;font-size:12px}
+  /* talk */
+  .log p{margin:0 0 10px;font-size:15px;line-height:1.7}
+  .log .me{color:var(--ink2)}
+  .opt{display:block;width:100%;text-align:left;margin:6px 0}
+  .free{display:flex;gap:6px;align-items:center;margin-top:8px}
+  .free input{flex:1;border:1.5px solid var(--ink);border-radius:6px;padding:8px;font-size:14px;background:#fff}
+  .sticky{position:absolute;right:-20px;top:330px;width:250px;background:#fff6a8;padding:14px;box-shadow:2px 4px 8px #0004;transform:rotate(2deg);font-size:14px}
+  .writing{font-size:13px;color:var(--ink2);margin:6px 0}
+  .writing::after{content:"✎";display:inline-block;animation:pen 1s infinite alternate;margin-left:4px}
+  @keyframes pen{from{transform:translateX(0)}to{transform:translateX(12px)}}
+  /* wings */
+  .wings{position:absolute;inset:0;background:radial-gradient(circle at 70% 40%,#3c3550,#15141b 70%);color:var(--paper)}
+  .wings .idol .body{background:#d8cbe6;border-color:#a99bc0}
+  .wings .say{position:absolute;left:60px;top:120px;font-size:22px}
+  .wings .opts{position:absolute;left:60px;bottom:60px;width:720px}
+  .wings .b{background:#fff1;color:var(--paper);border-color:var(--paper)}
+  .wings input{background:#fff1;color:var(--paper);border-color:var(--paper)}
+  /* memo */
+  .mem{border-bottom:1px dashed var(--ink2);padding:8px 2px;font-size:14px;display:flex;justify-content:space-between;cursor:pointer}
+  .mem.sel{background:#fff8}
+  .tabs{display:flex;gap:4px;margin-bottom:10px}
+  .tabs span{border:1.5px solid var(--ink);border-radius:6px 6px 0 0;padding:4px 12px;font-size:13px}
+  .tabs span.on{background:var(--ink);color:var(--paper)}
+  /* result */
+  .flower{width:220px;height:220px;margin:30px auto 10px;position:relative}
+  .flower i{position:absolute;left:80px;top:10px;width:60px;height:100px;border-radius:50%;background:var(--sakura);transform-origin:30px 100px;opacity:.9}
+  .flower b{position:absolute;left:85px;top:85px;width:50px;height:50px;border-radius:50%;background:#f3d27a;z-index:2}
+  table.k{border-collapse:collapse;font-size:14px;width:100%}
+  table.k td{border-bottom:1px dashed var(--line);padding:6px}
+  /* title */
+  .title{position:absolute;inset:0;background:radial-gradient(circle at 30% 30%,#f6f1e7,#d9cdb3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  .title h1{font-size:64px;margin:0;letter-spacing:.2em;font-weight:700}
+  .title .sub{letter-spacing:.4em;color:var(--ink2)}
+  .settings .row{margin:12px 0}
+  .seg{display:flex;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden}
+  .seg span{padding:6px 12px;font-size:13px;border-right:1px solid var(--ink)}
+  .seg span:last-child{border-right:0}
+  .seg span.on{background:var(--ink);color:var(--paper)}
+  .ph{position:absolute;bottom:8px;right:12px;font-size:11px;color:#fff8}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <button data-s="t">UI-01 タイトル</button>
+  <button data-s="home" class="on">UI-02 週のノート</button>
+  <button data-s="battle">UI-03 練習・本番</button>
+  <button data-s="talk">UI-04 週末ノート</button>
+  <button data-s="wings">UI-05 ひとこと</button>
+  <button data-s="memo">UI-06 手帳</button>
+  <button data-s="result">UI-07 学期評価</button>
+  <button data-s="set">UI-08 設定</button>
+</nav>
+<div class="navnote">静的モックアップ v0.1 ／ 1280×720 ／ 数値・文言は仮 ／ 立ち絵は仮の図形</div>
+<div class="stage"><div class="fit" id="fit"><div class="frame">
+
+<!-- UI-01 -->
+<section class="screen" id="t"><div class="title">
+  <div class="sub">BLOOM NOTE（仮）</div>
+  <h1>ブルームノート</h1>
+  <div class="small">記憶と言葉で育てる、学園アイドル育成</div>
+  <div class="btns" style="margin-top:30px"><span class="b go">はじめから</span><span class="b">つづきから</span><span class="b">設定</span></div>
+</div></section>
+
+<!-- UI-02 -->
+<section class="screen on" id="home"><div class="spread">
+  <div class="page">
+    <h2>1学期　第3週</h2>
+    <div class="weeks">
+      <div class="wk done">1</div><div class="wk done">2</div><div class="wk now">3</div><div class="wk">4</div><div class="wk ev">審</div>
+      <div class="wk">6</div><div class="wk">7</div><div class="wk">8</div><div class="wk">9</div><div class="wk ev">ラ</div>
+    </div>
+    <div class="row"><span class="lbl">体調</span><span class="bar"><i style="width:82%"></i></span>82 <span class="small">「よく眠れたみたい」</span></div>
+    <div class="row"><span class="lbl">心模様</span>☁ 薄曇り</div>
+    <div class="row"><span class="lbl">信頼</span><span class="bar"><i style="width:31%;background:var(--sakura)"></i></span>31</div>
+    <div class="row"><span class="lbl">学業</span><span class="bar"><i style="width:54%;background:#9ab0d6"></i></span>54</div>
+    <div class="stats">
+      <div class="stat"><span class="small">歌</span><b>78</b></div>
+      <div class="stat"><span class="small">踊り</span><b>41</b></div>
+      <div class="stat inner"><span class="small">度胸</span><b>32</b></div>
+      <div class="stat inner"><span class="small">共鳴</span><b>51</b></div>
+    </div>
+    <div class="tagline"><b>想い</b>　○ ひとりじゃない（あと1週で開花）</div>
+    <div class="tagline"><b>約束</b>　・次の練習を最後まで見る（第4週）</div>
+    <div class="small" style="margin-top:10px">点線の枠＝内面の能力（会話・現場で伸びる）</div>
+  </div>
+  <div class="page">
+    <div class="corner"><span class="b">手帳</span><span class="b">設定</span></div>
+    <div class="bubble">商店街のイベント……出てみたいです。<br>たぶん、怖いけど。<div class="btns" style="margin-top:8px"><span class="b sel">受ける</span><span class="b">別案</span><span class="b">断る</span></div></div>
+    <div class="idol"><div class="head"><span class="pin"></span></div><div class="body"></div><div class="cap">汐入 文（仮の図形）</div></div>
+    <div class="choices">
+      <h3>平日</h3>
+      <div class="btns"><span class="b">スタジオ練習</span><span class="b">授業</span><span class="b sel">現場仕事：商店街イベントの司会補助</span></div>
+      <h3>放課後</h3>
+      <div class="btns"><span class="b">寄り道</span><span class="b">自主練</span><span class="b sel">休養</span><span class="b">部室で過ごす</span></div>
+      <div style="margin-top:14px"><span class="b go">この週を始める ▶</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- UI-03 -->
+<section class="screen" id="battle"><div class="battle">
+  <div class="hud">
+    <span class="big">ステージ審査</span><span>ターン 3 / 8</span>
+    <span>得点 <b>132</b> / 合格 220</span><span class="bar" style="width:220px"><i style="width:60%"></i></span>
+    <span class="focus">講師の注目 ▶ 次は「心」</span>
+    <span>緊張 <span class="dots">●●○</span></span>
+  </div>
+  <div class="staff">
+    <div class="flow">流れ<b>3</b></div>
+    <div class="lines"></div>
+    <div class="note n-song" style="left:120px">歌</div>
+    <div class="note n-dance" style="left:200px">踊</div>
+    <div class="note n-heart" style="left:280px">心</div>
+    <div class="note n-song" style="left:360px">歌</div>
+    <div class="small" style="position:absolute;left:450px;top:50px">← 使ったメニューが五線に並ぶ。違うタグをつなぐと流れ +1、同じタグが続くと 0</div>
+  </div>
+  <div class="mini">文の小窓<br>（真剣）</div>
+  <div class="items"><div>お守り</div><span class="chip">譜面ファイル</span><span class="chip">お守り袋</span><div style="margin-top:6px">差し入れ</div><span class="chip">はちみつレモン</span><span class="chip">のど飴</span></div>
+  <div class="hand">
+    <div class="card"><span class="tag n-heart">心</span><span class="cost">1</span><div class="nm">客席の一人と<br>目を合わせる</div><div class="ef">熱量 +0.10</div><div class="pv">見込み +18 <small>注目 x1.5</small></div></div>
+    <div class="card"><span class="tag n-dance">踊り</span><span class="cost">2</span><div class="nm">ターンを<br>決める</div><div class="ef">—</div><div class="pv">見込み +31</div></div>
+    <div class="card"><span class="tag n-song">歌</span><span class="cost">1</span><div class="nm">発声練習</div><div class="ef">—</div><div class="pv">見込み +9 <small>流れ→0</small></div></div>
+    <div class="card"><span class="tag n-heart">心</span><span class="cost">0</span><div class="nm">深呼吸</div><div class="ef">緊張 −1</div><div class="pv">見込み +5</div></div>
+  </div>
+  <div class="side"><div>息</div><div class="breath">●●●○○</div><div style="margin:8px 0">山札 6 ／ 捨て札 5</div><span class="b go">ターン終了</span><div class="small" style="color:#aab;margin-top:8px">1〜4: 選択　Enter: ターン終了</div></div>
+</div></section>
+
+<!-- UI-04 -->
+<section class="screen" id="talk"><div class="spread">
+  <div class="page">
+    <h2>第3週の記録</h2>
+    <div class="tagline">・平日：スタジオ練習（歌）— Perfect</div>
+    <div class="tagline">・放課後：寄り道（港の防波堤）</div>
+    <div class="tagline">・心模様：薄曇り → 晴れ</div>
+    <h2 style="margin-top:24px">会話の結果</h2>
+    <div class="tagline">1往復目　信頼 +4　共鳴 +1</div>
+    <div class="small" style="margin-top:20px">数値の表示は設定で非表示にできる</div>
+  </div>
+  <div class="page">
+    <h2>週末ノート　<span class="small">往復 2 / 3</span></h2>
+    <div class="log">
+      <p>文：「……今日の練習、最後のところで、声が揺れて」</p>
+      <p class="me">あなた：「どこで揺れたか、一緒に聞き返そう」</p>
+      <p>文：「……はい。書いておきます」</p>
+    </div>
+    <div class="writing">文がノートに書いている</div>
+    <span class="b opt">① それは悔しかったね</span>
+    <span class="b opt">② 大丈夫、ちゃんと伸びてるよ</span>
+    <span class="b opt">③ 次の練習、最後まで見てるから</span>
+    <div class="free"><span>✎</span><input placeholder="自分で書く（120文字まで）" value="来週の練習、最後まで見てるよ"><span class="small">14/120</span><span class="b go">送る</span></div>
+    <div class="sticky"><b>この約束を手帳に書きますか？</b><br><br>「次の練習を最後まで見る」<br>期限：第4週<br><br><span class="b">書く</span> <span class="b">やめる</span></div>
+  </div>
+</div></section>
+
+<!-- UI-05 -->
+<section class="screen" id="wings"><div class="wings">
+  <div class="say">文：「……行ってきます」</div>
+  <div style="position:absolute;left:60px;top:170px">緊張 <span class="dots">●●●</span></div>
+  <div class="idol" style="right:120px;top:80px"><div class="head"><span class="pin"></span></div><div class="body"></div><div class="cap" style="color:#ccc">（緊張の表情）</div></div>
+  <div class="opts">
+    <div class="btns"><span class="b">楽しんでおいで</span><span class="b">いつも通りで</span><span class="b">最初の一音だけ意識して</span><span class="b">ここまでよくやった</span><span class="b">見てるから</span></div>
+    <div class="free" style="margin-top:12px"><span>✎</span><input placeholder="自分で声をかける（120文字まで）"><span class="b go">かける</span></div>
+  </div>
+</div></section>
+
+<!-- UI-06 -->
+<section class="screen" id="memo"><div class="spread">
+  <div class="page">
+    <div class="tabs"><span class="on">記憶</span><span>想い</span><span>約束</span></div>
+    <div class="mem"><span>第1週　はじめての面談</span><span>✿✿✿</span></div>
+    <div class="mem"><span>第2週　古本屋で見つけた歌集</span><span>✿✿</span></div>
+    <div class="mem sel"><span>第3週　声が揺れたところ</span><span>✿✿✿</span></div>
+    <div class="mem"><span>第3週　波に合わせたステップ</span><span>✿✿</span></div>
+    <div class="small" style="margin-top:14px">✿＝重要度。前の学期へは、しおりでめくる</div>
+  </div>
+  <div class="page">
+    <h2>第3週　声が揺れたところ</h2>
+    <p style="line-height:2;font-size:15px">最後のサビで声が揺れた。くやしい。<br>でも、プロデューサーが「どこで揺れたか一緒に聞こう」と言ってくれた。<br>来週の練習は、最後まで見ててくれるらしい。<br>……書いておく。</p>
+    <div class="small">このページの元になった出来事：練習（第3週）／面談（第3週）</div>
+  </div>
+</div></section>
+
+<!-- UI-07 -->
+<section class="screen" id="result"><div class="spread">
+  <div class="page" style="text-align:center">
+    <h2>1学期の評価</h2>
+    <div class="flower">
+      <i style="transform:rotate(0deg)"></i><i style="transform:rotate(72deg)"></i><i style="transform:rotate(144deg)"></i><i style="transform:rotate(216deg)"></i><i style="transform:rotate(288deg)"></i><b></b>
+    </div>
+    <div style="font-size:34px;font-weight:700;letter-spacing:.3em">咲</div>
+    <p>文：「客席の顔、ちゃんと見えました」</p>
+  </div>
+  <div class="page">
+    <h2>内訳</h2>
+    <table class="k">
+      <tr><td>学期末ライブ</td><td>1,034</td></tr><tr><td>ステージ審査</td><td>246（合格）</td></tr>
+      <tr><td>能力の伸び</td><td>歌 +62　踊り +48　度胸 +41　共鳴 +37</td></tr><tr><td>信頼</td><td>58</td></tr>
+    </table>
+    <h2 style="margin-top:20px">次の学期へ持ち越す</h2>
+    <div class="tagline">・手帳（12ページ）　・開花した想い：ひとりじゃない</div>
+    <div class="tagline" style="margin-top:14px;display:flex;align-items:center;gap:8px">・練習ノートから1枚：<span class="b sel">MCで想いを話す</span></div>
+    <div style="margin-top:16px"><span class="b go">ノートを閉じる ▶</span></div>
+  </div>
+</div></section>
+
+<!-- UI-08 -->
+<section class="screen" id="set"><div class="spread settings">
+  <div class="page">
+    <h2>設定</h2>
+    <div class="row"><span style="width:140px">AIモード</span><span class="seg"><span class="on">オン</span><span>オフ</span><span>配信モード</span></span></div>
+    <div class="row"><span style="width:140px">AIの接続先</span><span class="seg"><span class="on">ローカル（Ollama）</span><span>クラウド（任意）</span></span></div>
+    <div class="row"><span style="width:140px">アドレス</span><span class="small">http://localhost:11434　モデル：qwen3:8b（仮）</span></div>
+    <div class="row"><span style="width:140px">会話の数値表示</span><span class="seg"><span class="on">表示</span><span>非表示</span></span></div>
+    <div class="row"><span style="width:140px">文字の大きさ</span><span class="seg"><span>小</span><span class="on">中</span><span>大</span></span></div>
+    <div class="row"><span style="width:140px">会話ログ</span><span class="b">削除する</span></div>
+  </div>
+  <div class="page">
+    <h2>AIについて</h2>
+    <p style="font-size:14px;line-height:1.9">会話の返事と手帳の文章は、AIが書きます。<br>数値の変化は、AIではなくゲームのルールで決まります。<br>AIオフでも、すべての要素を遊べます。<br>クラウドを使う場合は、送信する内容を確認してから有効にします。</p>
+  </div>
+</div></section>
+
+<div class="ph">ブルームノート UI v0.1（仮）</div>
+</div></div></div>
+<script>
+  function fit(){const f=document.getElementById('fit');const k=Math.min(1,(window.innerWidth-36)/1280);f.style.transform='scale('+k+')';f.parentElement.style.height=(720*k+36)+'px';f.parentElement.style.width=(1280*k+36)+'px';}
+  window.addEventListener('resize',fit);fit();
+  document.getElementById('nav').addEventListener('click',e=>{
+    const s=e.target.dataset&&e.target.dataset.s; if(!s) return;
+    document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+    document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===s));
+  });
+</script>
+</body>
+</html>

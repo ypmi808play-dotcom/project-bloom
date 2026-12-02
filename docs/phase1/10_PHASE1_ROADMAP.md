@@ -123,9 +123,11 @@ M5                                                      ████████
 | M2-2 類似回避チェックリスト | v0.1（公式用語集との突き合わせは未実施） | [21_ORIGINALITY_CHECKLIST.md](21_ORIGINALITY_CHECKLIST.md) |
 | M2-3 進行表・カード40枚 | v0.1（数値は仮） | [25_MVP_CONTENT_AND_RULES.md](25_MVP_CONTENT_AND_RULES.md)、`data/cards.csv`、`data/items.csv` |
 | M2-4 会話ルール | v0.1（数値は仮） | [22_CONVERSATION_RULES.md](22_CONVERSATION_RULES.md) |
-| M2-5 キャラシート | ドラフト v0.1（レビュー待ち。核シナリオは骨子のみ、本文は人手で執筆） | [30_CHARACTER_01.md](30_CHARACTER_01.md) |
-| M2-6 世界観・トーン指針 | ドラフト v0.1（レビュー待ち） | [23_WORLD.md](23_WORLD.md) |
-| M2-7 UIワイヤーフレーム | 未着手 | — |
+| M2-5 キャラシート | v0.1（ユーザー確認済み。核シナリオは骨子のみ、本文は人手で執筆） | [30_CHARACTER_01.md](30_CHARACTER_01.md) |
+| M2-6 世界観・トーン指針 | v0.1（ユーザー確認済み） | [23_WORLD.md](23_WORLD.md) |
+| M2-7 UIワイヤーフレーム | v0.1（お試し版） | [24_UI_WIREFRAME.md](24_UI_WIREFRAME.md)、[ui_mockup/index.html](ui_mockup/index.html) |
+
+**M2 完了（2026-12-03）／ Gate 2 通過（D-008）。** UIはお試し版のため、M3で実装しながら調整する。
 
 ### M3 コアループ実装（AIなし）（第8〜11週）→ Gate 3
 

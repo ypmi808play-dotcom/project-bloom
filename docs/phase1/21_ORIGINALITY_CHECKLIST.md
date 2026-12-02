@@ -102,3 +102,4 @@ Get-ChildItem -Recurse -File -Include *.md,*.csv,*.json,*.cs,*.txt docs\phase1,d
 |---|---|---|---|
 | 2026-12-03 | 20_GDD_CORE.md v0.1、23_WORLD.md v0.1 | 4章の機械チェック: ヒットなし | ロードマップ内の旧表記（中間試験等）は本作の用語に置換済み |
 | 2026-12-03 | 22, 25, 30（キャラ）, data/cards.csv, data/items.csv | 4章の機械チェック: ヒットなし | キャラは 30 の 6章に個別記録 |
+| 2026-12-03 | 24_UI_WIREFRAME.md、ui_mockup/index.html | 4章の機械チェック: ヒットなし（注記中の語を言い換え）。3章の観点: 横画面の見開きノート、手札の平置き、流れの五線で差別化 | — |
