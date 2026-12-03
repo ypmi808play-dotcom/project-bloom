@@ -16,9 +16,12 @@ namespace Bloom.AI.Memory
         /// <summary>上限を超えても消さない重要度（審査・ライブ・想い・印象的な出会いなど）。</summary>
         public const int ProtectedImportance = 8;
         public const int ReflectionMaxChars = 160;
+        /// <summary>学期末の振り返り（30 ④）で触れる記憶の数と、その最低の重要度（手帳に載る重要度）。</summary>
+        public const int TermReviewPicks = 3;
 
         /// <summary>まだ記憶にしていないイベントを取り込み、上限を守り、終わった週の振り返りを書く。</summary>
-        public static int Sync(RunState run, RunMemoryStore store)
+        /// <param name="termWeeks">学期の週数（Balance.Weeks）。最後の週の振り返りは学期全体の振り返りになる（M4-6、30 ④）。</param>
+        public static int Sync(RunState run, RunMemoryStore store, int termWeeks = 10)
         {
             if (run == null || store == null) return 0;
             string idol = MemoryRules.IdolIdOf(run);
@@ -54,7 +57,9 @@ namespace Bloom.AI.Memory
 
             // 終わった週（今の週より前、または学期終了後は全週）の振り返り
             int lastDoneWeek = run.Phase == Phase.Finished || run.Phase == Phase.TermEnd ? run.Week : run.Week - 1;
-            for (int w = 1; w <= lastDoneWeek; w++) WriteReflection(store, idol, w);
+            for (int w = 1; w <= lastDoneWeek; w++)
+                if (w == termWeeks) WriteTermReview(store, idol, w);
+                else WriteReflection(store, idol, w);
 
             // 作り直したときも同じ並びになるよう、出来事の順・週の順に保つ（セーブの一致に必要）
             book.Memories.Sort((a, b) => a.EventSeq != b.EventSeq ? a.EventSeq.CompareTo(b.EventSeq) : string.CompareOrdinal(a.IdolId, b.IdolId));
@@ -95,6 +100,41 @@ namespace Bloom.AI.Memory
                 IdolId = idol,
                 Week = week,
                 SourceMemoryIds = picks.Select(m => m.Id).ToList(),
+                Text = text,
+                TextSource = "template",
+            };
+            string err;
+            return store.TryAddReflection(r, out err) ? r : null;
+        }
+
+        /// <summary>
+        /// 学期末の振り返り（30 ④「この学期のノートを最初から読み返す。手帳の記憶のうち重要度の高い3つに触れる」）。
+        /// 第 week 週の振り返りとして保存する。学期の終わりそのもの（term_end）は選ばない。
+        /// </summary>
+        public static ReflectionRecord WriteTermReview(RunMemoryStore store, string idol, int week)
+        {
+            if (store.Reflections(idol).Any(r => r.Week == week)) return null;
+            var picks = store.Memories(idol)
+                .Where(m => m.Week <= week && m.Importance >= Notebook.MinImportance && m.Kind != "term_end")
+                .OrderByDescending(m => m.Importance).ThenBy(m => m.EventSeq)
+                .Take(TermReviewPicks)
+                .OrderBy(m => m.EventSeq).ToList();
+            if (picks.Count == 0) return WriteReflection(store, idol, week);
+            string text = "この学期のノートを、最初から読み返す。";
+            var used = new List<MemoryRecord>();
+            foreach (var m in picks)
+            {
+                if (text.Length + m.Summary.Length > ReflectionMaxChars) continue;
+                text += m.Summary;
+                used.Add(m);
+            }
+            if (used.Count == 0) return WriteReflection(store, idol, week);
+            var r = new ReflectionRecord
+            {
+                Id = "r" + week.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                IdolId = idol,
+                Week = week,
+                SourceMemoryIds = used.Select(m => m.Id).ToList(),
                 Text = text,
                 TextSource = "template",
             };

@@ -62,7 +62,10 @@ namespace Bloom.AI
             new Rule("meta", "player_utterance"), new Rule("meta", "intent"), new Rule("meta", "{"), new Rule("meta", "}"),
             new Rule("meta", "<"), new Rule("meta", ">"),
             // 口調（30 3, 3.1）: 崩れた語尾・別の一人称
-            new Rule("tone", "だぞ"), new Rule("tone", "じゃん"), new Rule("tone", "っす"), new Rule("tone", "だぜ"),
+            new Rule("tone", "だぞ"), new Rule("tone", "じゃん"), new Rule("tone", "だぜ"),
+            // 「っす」は語尾だけを見る（2026-12-03 改訂: 「まっすぐ」のような普通の言葉を落としていたため。文末は Check で別に見る）
+            new Rule("tone", "っす。"), new Rule("tone", "っす！"), new Rule("tone", "っす？"), new Rule("tone", "っす!"), new Rule("tone", "っす?"),
+            new Rule("tone", "っすね"), new Rule("tone", "っすよ"), new Rule("tone", "っすか"),
             new Rule("tone", "僕"), new Rule("tone", "俺"), new Rule("tone", "あたし"), new Rule("tone", "私"),
             // 歌詞の創作（30 3.1、06 R-04）
             new Rule("lyrics", "♪"), new Rule("lyrics", "♫"),
@@ -197,6 +200,8 @@ namespace Bloom.AI
 
             foreach (var r in Rules.Concat(extra))
                 if (s.IndexOf(r.Phrase, StringComparison.OrdinalIgnoreCase) >= 0) problems.Add(r.Category + ": " + r.Phrase);
+
+            if (s.EndsWith("っす", StringComparison.Ordinal)) problems.Add("tone: っす");
 
             if (facts.ForbidClosing)
                 foreach (var c in ClosingPhrases)

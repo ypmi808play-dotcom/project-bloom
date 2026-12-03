@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -80,6 +81,13 @@ namespace Bloom.Sim
             if (removed.Count > 0) Say("（記憶の検査で " + removed.Count + " 件を取り除き、出来事から作り直しました）");
             driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v3.txt"), Encoding.UTF8));
             driver.SyncMemory();
+            if (mode == "ollama")
+            {
+                // M4-6: 手帳・振り返りの文を AI で書き直す（検査に通らなければ定型文のまま）
+                driver.Notebook = new NotebookWriter(llm,
+                    File.ReadAllText(Path.Combine(dir, "notebook_v1.txt"), Encoding.UTF8),
+                    File.ReadAllText(Path.Combine(dir, "reflection_v1.txt"), Encoding.UTF8)) { TermWeeks = data.Balance.Weeks };
+            }
             string v;
             if (opts.ContainsKey("stream"))
             {
@@ -164,6 +172,7 @@ namespace Bloom.Sim
             }
             foreach (var e in s.Events) if (e.Week == s.Week && e.Kind == "thought_bloomed") Say("想いが開花した: 「" + e.Get("name") + "」");
             if (s.Week == 8 && s.RemedialWeek9) Say("学業チェック: 学業が足りないため、第9週の平日は補習になります。");
+            if (s.Week >= 2) ShowReflection(s.Week - 1);
 
             if (s.Proposal != null && !s.ProposalAnswered)
             {
@@ -621,6 +630,7 @@ namespace Bloom.Sim
             Say("文:「" + Content.LiveLine(s.FinalRank) + "」");
             var e = LastEvent("term_end");
             Say("学期スコア " + s.TermScore + "（ライブ " + e.Get("live") + "、審査 " + e.Get("audition") + " ×0.5、能力の伸び " + e.Get("growth") + " ×2、信頼 " + e.Get("trust") + " ×3）");
+            ShowReflection(s.Week);
             ShowNotebook();
             g.Finish();
             SaveIo.Save(savePath, s);
@@ -649,12 +659,45 @@ namespace Bloom.Sim
             Say("練習ノート: " + g.S.Deck.Count + " 枚");
         }
 
+        /// <summary>手帳・振り返りの文を書く（M4-6。AI が使えるときだけ書き直し、時間がかかれば知らせる）。</summary>
+        void WriteNotebook()
+        {
+            if (driver == null) return;
+            if (driver.Notebook == null) { driver.SyncMemory(); return; }
+            Console.Write("（文がノートを書いています…）");
+            var rep = Await(driver.WriteNotebookAsync(CancellationToken.None));
+            Console.WriteLine();
+            if (rep.Skipped.Length == 0 && rep.SummaryTried + rep.ReflectionTried > rep.SummaryAi + rep.ReflectionAi)
+                Say("（うまく書けなかったページは、いつもの書き方で残しました）");
+        }
+
+        /// <summary>その週の振り返り（S-02）。記憶がない週は出さない。</summary>
+        void ShowReflection(int week)
+        {
+            if (driver == null) return;
+            WriteNotebook();
+            var r = driver.Memory.Reflections(data.Character.Id).FirstOrDefault(x => x.Week == week);
+            if (r == null) return;
+            Say((week == data.Balance.Weeks ? "— 学期の振り返り —" : "— 第" + week + "週の振り返り —"));
+            Say("文のノート:「" + r.Text + "」");
+        }
+
         void ShowNotebook()
         {
             Say("— 手帳 —");
             var list = Notebook.Build(g.S);
             if (list.Count == 0) Say("（まだ何も書かれていない）");
-            foreach (var n in list) Say("第" + n.Week + "週　" + n.Text);
+            foreach (var n in list)
+            {
+                string text = n.Text;
+                // AI の文（検査に合格したもの）があれば、その文を出す。どの出来事を載せるかは変えない
+                if (driver != null)
+                {
+                    var m = driver.Memory.Memories(data.Character.Id).FirstOrDefault(x => x.EventSeq == n.EventSeq);
+                    if (m != null && m.SummarySource == "ai") text = m.Summary;
+                }
+                Say("第" + n.Week + "週　" + text);
+            }
         }
 
         bool Common(string input)

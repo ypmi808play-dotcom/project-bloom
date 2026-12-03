@@ -204,6 +204,10 @@ namespace Bloom.Tests
             True(c.Check("……はい。プロデューサーと一緒だと、どんな景色も綺麗に見えます。", facts).Exists(p => p.StartsWith("closeness")), "closeness rejected");
             True(c.Check("……プロデューサーがそばにいてくれると、安心します。", facts).Exists(p => p.StartsWith("closeness")), "closeness rejected 2");
             Eq(0, c.Check("……ありがとうございます。プロデューサーのお言葉、大切に受け止めます。", facts).Count, "gratitude is fine");
+            // 「っす」は語尾だけ（「まっすぐ」は通す）
+            Eq(0, c.Check("……最初のページより、字がまっすぐです。", facts).Count, "massugu is fine");
+            True(c.Check("がんばるっす", facts).Exists(p => p.StartsWith("tone")), "ssu at end rejected");
+            True(c.Check("いいっすね、それ。", facts).Exists(p => p.StartsWith("tone")), "ssune rejected");
             // 締めの言葉: 面談が続くときだけ落とす
             string closing = "……はい。今日はここまで、ノートを閉じます。";
             Eq(0, c.Check(closing, new ReplyFacts { ForbidClosing = false }).Count, "closing allowed at the end");

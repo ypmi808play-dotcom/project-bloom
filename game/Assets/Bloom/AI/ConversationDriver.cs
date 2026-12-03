@@ -153,7 +153,21 @@ namespace Bloom.AI
         public bool HasPendingClarify { get { return pendingDecision != null; } }
         public RunMemoryStore Memory { get { return memory; } }
 
-        public void SyncMemory() { MemoryKeeper.Sync(game.S, memory); }
+        public void SyncMemory() { MemoryKeeper.Sync(game.S, memory, data.Balance.Weeks); }
+
+        /// <summary>手帳・振り返りの文を書く係（M4-6）。null なら定型文のまま。</summary>
+        public NotebookWriter Notebook { get; set; }
+
+        /// <summary>
+        /// 記憶を出来事に合わせたうえで、手帳・振り返りの文を AI で書き直す（M4-6）。会話の合間（週の始め・学期末）に呼ぶ。
+        /// 数値には触れない。AI が使えない・検査に通らないときは定型文のまま。
+        /// </summary>
+        public async Task<NotebookWriteReport> WriteNotebookAsync(CancellationToken ct)
+        {
+            SyncMemory();
+            if (Notebook == null) return new NotebookWriteReport { Skipped = "no writer" };
+            return await Notebook.WriteAsync(memory, MemoryRules.IdolIdOf(game.S), ct).ConfigureAwait(false);
+        }
 
         // ------------------------------------------------------------ 週末ノート
 

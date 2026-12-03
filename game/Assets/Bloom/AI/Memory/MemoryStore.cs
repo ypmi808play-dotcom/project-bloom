@@ -18,6 +18,8 @@ namespace Bloom.AI.Memory
         bool TryAdd(MemoryRecord m, out string error);
         bool TryAddReflection(ReflectionRecord r, out string error);
         bool TrySetSummary(string idolId, string memoryId, string text, string source, out string error);
+        /// <summary>振り返りの文の差し替え（M4-6）。元の記憶（SourceMemoryIds）は変えられない。</summary>
+        bool TrySetReflectionText(string idolId, string reflectionId, string text, string source, out string error);
         bool TrySetQuote(string idolId, string memoryId, string quote, out string error);
         bool Remove(string idolId, string memoryId);
         int RemoveAllQuotes(string idolId);
@@ -186,6 +188,23 @@ namespace Bloom.AI.Memory
             if (error != null) return false;
             m.Summary = copy.Summary;
             m.SummarySource = copy.SummarySource;
+            return true;
+        }
+
+        /// <summary>振り返りの文の差し替え（M4-6）。AI の文は出力検査を通ったときだけ採用し、不合格なら元の文のまま。</summary>
+        public bool TrySetReflectionText(string idolId, string reflectionId, string text, string source, out string error)
+        {
+            var r = run.Memory.Reflections.FirstOrDefault(x => x.IdolId == idolId && x.Id == reflectionId);
+            if (r == null) { error = "reflection not found"; return false; }
+            var copy = new ReflectionRecord
+            {
+                Id = r.Id, IdolId = r.IdolId, Week = r.Week,
+                SourceMemoryIds = new List<string>(r.SourceMemoryIds), Text = (text ?? "").Trim(), TextSource = source,
+            };
+            error = ValidateReflection(copy);
+            if (error != null) return false;
+            r.Text = copy.Text;
+            r.TextSource = copy.TextSource;
             return true;
         }
 

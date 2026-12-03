@@ -91,6 +91,22 @@ namespace Bloom.Sim
                 var drv = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v3.txt"), Encoding.UTF8));
                 drv.StreamingMode = streaming;
                 drv.SyncMemory();
+                // M4-6: 週の始めと学期末に手帳・振り返りの文を書く（コンソール版と同じ時機）。時間は会話と分けて数える
+                bool notebookOn = !opts.ContainsKey("no-notebook");
+                if (notebookOn)
+                    drv.Notebook = new NotebookWriter(ollama,
+                        File.ReadAllText(Path.Combine(dir, "notebook_v1.txt"), Encoding.UTF8),
+                        File.ReadAllText(Path.Combine(dir, "reflection_v1.txt"), Encoding.UTF8)) { TermWeeks = data.Balance.Weeks };
+                var nb = new NotebookWriteReport();
+                var nbWaits = new List<long>();
+                int nbWeek = g.S.Week;
+                Action writeNotebook = () =>
+                {
+                    if (!notebookOn) return;
+                    var swN = Stopwatch.StartNew();
+                    nb.Add(Await(drv.WriteNotebookAsync(CancellationToken.None)));
+                    nbWaits.Add(swN.ElapsedMilliseconds);
+                };
 
                 var rows = new List<Row>();
                 int guard = 0;
@@ -146,16 +162,20 @@ namespace Bloom.Sim
                             autoM.Step();
                         }
                     }
+                    if (g.S.Week != nbWeek) { nbWeek = g.S.Week; writeNotebook(); }
                     if (rows.Count % 10 == 0 && rows.Count > 0 && rows.Last().Week == g.S.Week)
                         Console.Write("\r  week " + g.S.Week + "  turns " + rows.Count + "   ");
                 }
                 Console.WriteLine();
+                writeNotebook();   // 学期末（学期の振り返り）
 
                 string outPath = opts.TryGetValue("out", out v) && v != "1" ? v
                     : Path.Combine(root, "tools", "llm_bench", "results", DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + "_aiterm_" + ollama.Model.Replace(':', '_') + (streaming ? "_stream" : "") + ".md");
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
                 string stateA = SaveIoForCompare(g.S), stateB = SaveIoForCompare(mirror.S);
-                File.WriteAllText(outPath, Report(ollama.Model, seed, streaming, loadMs, rows, timing.Calls, g, stateA == stateB && !diverged), new UTF8Encoding(false));
+                string report = Report(ollama.Model, seed, streaming, loadMs, rows, timing.Calls, g, stateA == stateB && !diverged);
+                if (notebookOn) report += NotebookReport(nb, nbWaits, store, data, g.S);
+                File.WriteAllText(outPath, report, new UTF8Encoding(false));
                 Console.WriteLine("report: " + outPath);
                 return 0;
             }
@@ -245,6 +265,47 @@ namespace Bloom.Sim
             sb.AppendLine("|---|---|---|---|---|");
             foreach (var r in rows)
                 sb.AppendLine("| " + r.Week + " | " + Cell(r.Text) + " | " + Cell(r.Outcome.Reply) + " | " + (r.Outcome.ReplyFromAi ? "○" : "") + " | " + Cell(string.Join(" ／ ", r.Outcome.ReplyRejected)) + " |");
+            return sb.ToString();
+        }
+
+        static string NotebookReport(NotebookWriteReport nb, List<long> waits, RunMemoryStore store, GameData data, RunState run)
+        {
+            var sb = new StringBuilder();
+            string idol = data.Character.Id;
+            sb.AppendLine();
+            sb.AppendLine("## 手帳・振り返り（M4-6）");
+            sb.AppendLine();
+            sb.AppendLine("| 指標 | 結果 |");
+            sb.AppendLine("|---|---|");
+            sb.AppendLine("| 手帳の文が AI の文（検査に合格） | " + nb.SummaryAi + " / " + nb.SummaryTried + "（" + Pct(nb.SummaryAi, nb.SummaryTried).ToString("0.0", CultureInfo.InvariantCulture) + "%） |");
+            sb.AppendLine("| 振り返りが AI の文（検査に合格） | " + nb.ReflectionAi + " / " + nb.ReflectionTried + "（" + Pct(nb.ReflectionAi, nb.ReflectionTried).ToString("0.0", CultureInfo.InvariantCulture) + "%） |");
+            sb.AppendLine("| 依頼1回 中央値 / 最大（秒） | " + P(nb.RequestMs, .5) + " / " + P(nb.RequestMs, 1) + "（" + nb.RequestMs.Count + " 回） |");
+            sb.AppendLine("| 週の切り替えの待ち 中央値 / 最大（秒） | " + P(waits, .5) + " / " + P(waits, 1) + " |");
+            sb.AppendLine();
+            sb.AppendLine("落ちた理由（延べ）:");
+            sb.AppendLine();
+            var reasons = nb.Rejections.GroupBy(r => r).OrderByDescending(x => x.Count()).ToList();
+            if (reasons.Count == 0) sb.AppendLine("- なし");
+            foreach (var r in reasons) sb.AppendLine("- " + Cell(r.Key) + " × " + r.Count());
+            sb.AppendLine();
+            sb.AppendLine("### 手帳（学期末の表示。AI の文があればその文）");
+            sb.AppendLine();
+            sb.AppendLine("| 週 | 文 | AI | 定型文 |");
+            sb.AppendLine("|---|---|---|---|");
+            var mems = store.Memories(idol);
+            foreach (var n in Notebook.Build(run))
+            {
+                var m = mems.FirstOrDefault(x => x.EventSeq == n.EventSeq);
+                bool ai = m != null && m.SummarySource == "ai";
+                sb.AppendLine("| " + n.Week + " | " + Cell(ai ? m.Summary : n.Text) + " | " + (ai ? "○" : "") + " | " + Cell(n.Text) + " |");
+            }
+            sb.AppendLine();
+            sb.AppendLine("### 振り返り");
+            sb.AppendLine();
+            sb.AppendLine("| 週 | 文 | AI |");
+            sb.AppendLine("|---|---|---|");
+            foreach (var r in store.Reflections(idol).OrderBy(x => x.Week))
+                sb.AppendLine("| " + r.Week + " | " + Cell(r.Text) + " | " + (r.TextSource == "ai" ? "○" : "") + " |");
             return sb.ToString();
         }
 

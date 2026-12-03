@@ -30,6 +30,8 @@ dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai ollama --model q
 # 実モデルで1学期を自動で通し、時間・意図の一致・返事の合格率を tools/llm_bench/results/ に書く（系統B）
 dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3
 dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3 --stream
+# 手帳・振り返りの生成文（M4-6）も既定で試して報告に書く。会話だけを測るときは --no-notebook
+dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3 --no-notebook
 
 # 待ち表示を試す（M4-7）。AI の応答に人工的な遅延（ミリ秒）を入れる。3秒を超えると「Enter: もう少し待つ / c: 選択肢で答える」
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --delay 4000
