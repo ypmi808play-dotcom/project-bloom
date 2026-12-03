@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity 6 と同じ制約（.NET Standard 2.1 / C# 9）でゲームロジックをビルドする。
+       ソースの実体は game/Assets/Bloom/Core（Unityプロジェクトと共有）。 -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Bloom.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../game/Assets/Bloom/Core/**/*.cs" />
+  </ItemGroup>
+</Project>

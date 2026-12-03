@@ -1,3 +1,30 @@
 # tools/sim
 
-バランスシミュレータ（M3で実装）。`game/Assets/Bloom/Core`（Unity非依存の純C#）を参照し、自動プレイで数千ランを回してスコア分布を出力する。
+M3 のゲームロジック検証用ツール。ゲームロジック本体は `game/Assets/Bloom/Core`（Unity非依存の純C#）にあり、Unity とここの両方から同じソースを使う。
+
+| プロジェクト | 内容 |
+|---|---|
+| `Bloom.Core/` | `game/Assets/Bloom/Core` を .NET Standard 2.1／C# 9（Unity と同じ制約）でビルドする |
+| `Bloom.Sim/` | コンソール版（`play`）、バランスシミュレータ（`sim`、方策は Random／Greedy／GreedyNoFlow／Planner／PlannerNoFlow）、1ランの自動プレイ（`auto`） |
+| `Bloom.Tests/` | 外部パッケージなしの自己テスト |
+
+```powershell
+# 自己テスト（失敗があれば終了コード 1）
+dotnet run --project tools/sim/Bloom.Tests
+
+# コンソールで1学期を遊ぶ（AIオフ）。q で中断、--load で再開
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42
+dotnet run --project tools/sim/Bloom.Sim -- play --load
+
+# バランスシミュレーション（全方策）
+dotnet run --project tools/sim/Bloom.Sim -- sim --runs 2000 --out docs/phase1/41_BALANCE_SIM_v1.md
+
+# 数値を一時的に変えて試す（コードは変えない）
+dotnet run --project tools/sim/Bloom.Sim -- sim --runs 1000 --bal "FlowStep=0.25;AuditionPass=600"
+
+# 貪欲方策で1ランを自動プレイし、イベントログと手帳を表示
+dotnet run --project tools/sim/Bloom.Sim -- auto --seed 3
+```
+
+- 自動保存は `saves/autosave.json`（Git管理外）。
+- 数値の調整は `Balance`（`game/Assets/Bloom/Core/Data/Defs.cs`）にまとめてある。

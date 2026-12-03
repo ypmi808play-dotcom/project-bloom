@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 外部パッケージを使わない自己完結のテスト（NuGet のダウンロードを避ける）。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Bloom.Tests</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bloom.Core/Bloom.Core.csproj" />
+    <ProjectReference Include="../Bloom.Sim/Bloom.Sim.csproj" />
+  </ItemGroup>
+</Project>

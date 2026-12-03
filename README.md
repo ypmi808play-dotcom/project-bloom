@@ -3,7 +3,7 @@
 記憶と言葉で育てる、オリジナル学園アイドル育成シミュレーション。
 
 - 企画: C-1『ブルームノート』段階拡張案（[docs/DECISIONS.md](docs/DECISIONS.md) D-001）
-- 現在: Phase 1 / M0 開発環境整備（進捗はロードマップの M0 節）
+- 現在: Phase 1 / M3 コアループ（AIなし）実装中（進捗はロードマップの M3 節）
 - ロードマップ: [docs/phase1/10_PHASE1_ROADMAP.md](docs/phase1/10_PHASE1_ROADMAP.md)
 - Phase 0 調査: [docs/phase0/](docs/phase0/)
 
@@ -12,8 +12,8 @@
 | パス | 内容 |
 |---|---|
 | `docs/` | 企画・設計文書、意思決定ログ |
-| `game/` | Unityプロジェクト（Unity 6000.6.5f1, 2D URP）※M0-4で作成予定 |
-| `tools/sim/` | バランスシミュレータ（M3） |
+| `game/` | Unityプロジェクト（Unity 6000.6.5f1, 2D URP）※M0-4で作成予定。ゲームロジック `game/Assets/Bloom/Core` は先行して実装済み |
+| `tools/sim/` | コンソール版・バランスシミュレータ・自己テスト（M3） |
 | `tools/llm_bench/` | ローカルLLM計測ハーネス（M1） |
 | `tools/check_resources.ps1` | 高負荷作業前のリソース確認 |
 | `data/eval/` | 評価用データ（意図分類テスト文、仮キャラシート） |

@@ -70,3 +70,6 @@ desktop.ini
 .DS_Store
 *.tmp
 *.swp
+
+# --- Local saves (Bloom.Sim play) ---
+/saves/
