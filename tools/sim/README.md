@@ -23,6 +23,14 @@ dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo
 # 配信モード（返事の検査を厳しくする）と会話ログ（既定は logs/conversation_logs/、Git管理外）。プレイ中に x で会話データを削除
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --stream --log
 
+# 手元の Ollama に接続して遊ぶ（既定 gemma4:e4b。モデルのダウンロードはしない。接続できなければ選択肢で遊ぶ）
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai ollama
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai ollama --model qwen3:8b --host http://127.0.0.1:11434
+
+# 実モデルで1学期を自動で通し、時間・意図の一致・返事の合格率を tools/llm_bench/results/ に書く（系統B）
+dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3
+dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3 --stream
+
 # 待ち表示を試す（M4-7）。AI の応答に人工的な遅延（ミリ秒）を入れる。3秒を超えると「Enter: もう少し待つ / c: 選択肢で答える」
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --delay 4000
 

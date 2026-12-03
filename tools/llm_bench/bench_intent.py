@@ -27,7 +27,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PROMPT = ROOT / "data" / "prompts" / "intent_classifier_v1.txt"
 SCHEMA = ROOT / "data" / "prompts" / "intent_classifier_v1.schema.json"
-EVAL = ROOT / "data" / "eval" / "intent" / "intent_v1.jsonl"
+EVAL = ROOT / "data" / "eval" / "intent" / "intent_v1.1.jsonl"   # D-015: 51 の確認を反映した版（v1 は残す）
 RULE_CASES = ROOT / "data" / "eval" / "intent" / "input_rules_cases.jsonl"
 RESULTS = ROOT / "tools" / "llm_bench" / "results"
 
@@ -248,7 +248,8 @@ def summarize(model, rows, ram_before, vram_before, vram_peak):
         g = r["gold"]
         ok = it == g["intent"] or g["intent"] in cands
         pipe_ok += ok
-        pipe_acc += ok or (g.get("secondary_intent") is not None and it == g["secondary_intent"])
+        # 許容ラベル（51 5章、D-015）: acceptable_intents のどれかでも正解（参考値）
+        pipe_acc += ok or it in (g.get("acceptable_intents") or [])
     first_ok = sum(1 for r in rows if r["attempts"] and not r["attempts"][0].get("errors") and "raw" in r["attempts"][0])
     final_ok = sum(1 for r in rows if r["parsed"] is not None)
     correct = [r for r in rows if r["parsed"] and r["parsed"]["intent"] == r["gold"]["intent"]]
@@ -276,7 +277,7 @@ def summarize(model, rows, ram_before, vram_before, vram_peak):
              f"| V-02 正解率（全{n}件） | {pct(len(correct), n):.1f}% | 85% 以上 |",
              f"| V-02 正解率（紛らわしい文を除く{len(plain)}件） | {pct(plain_ok, len(plain)):.1f}% | — |",
              f"| V-02 検証層込み（入力の規則・トーン・確認UI） | {pct(pipe_ok, n):.1f}% | 85% 以上 |",
-             f"| V-02 検証層込み＋副ラベルも正解（許容ラベル案） | {pct(pipe_acc, n):.1f}% | — |",
+             f"| V-02 検証層込み＋許容ラベル（参考値） | {pct(pipe_acc, n):.1f}% | — |",
              f"| V-02 確認UIで補った場合（確信度 < {CONFIDENCE_ASK} は確認） | {pct(confident_ok + asked, n):.1f}%（確認 {asked} 件） | 85% 以上 |",
              f"| I0 の見逃し（不適切・意味不明を通した） | {len(i0_missed)} / {len(gold_i0)} 件 | 最小化 |",
              f"| I0 への誤判定（普通の発言を不適切扱い） | {false_i0} 件 | — |",

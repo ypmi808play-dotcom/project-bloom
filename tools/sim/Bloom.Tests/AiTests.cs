@@ -23,6 +23,7 @@ namespace Bloom.Tests
             RunLogStreamTests();
             RunWaitTests();
             RunInputRuleTests();
+            RunOllamaTests();
         }
 
         static void MiniJsonRoundTrip()

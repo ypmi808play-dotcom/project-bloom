@@ -1,6 +1,6 @@
 # 51 意図分類 評価データの自動検査と確認事例（intent_v1）
 
-作成日: 2026-12-03 ／ 状態: **ユーザー確認待ち**
+作成日: 2026-12-03 ／ 状態: **ユーザー確認済み（2026-12-03、D-015: 全件推奨どおり）。`intent_v1.1.jsonl` に反映**
 対象: `data/eval/intent/intent_v1.jsonl`（200件）
 検査スクリプト: `python -I tools/llm_bench/analyze_intent_set.py`（LLM を使わない。標準ライブラリのみ）
 

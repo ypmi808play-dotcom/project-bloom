@@ -45,6 +45,8 @@ namespace Bloom.AI
         public IntentDecision Decision;
         /// <summary>返事が検査に落ちた理由（会話ログ用）。</summary>
         public List<string> ReplyProblems = new List<string>();
+        /// <summary>検査で落ちた AI の文（調査用。表示しない。会話ログには入れない）。</summary>
+        public List<string> ReplyRejected = new List<string>();
     }
 
     /// <summary>
@@ -254,6 +256,7 @@ namespace Bloom.AI
             outcome.Reply = reply.Text;
             outcome.ReplyFromAi = reply.FromAi;
             outcome.ReplyProblems = reply.Problems;
+            outcome.ReplyRejected = reply.Rejected;
             Remember(outcome.Reply);
             return outcome;
         }
@@ -342,6 +345,7 @@ namespace Bloom.AI
             outcome.Reply = reply.Text;
             outcome.ReplyFromAi = reply.FromAi;
             outcome.ReplyProblems = reply.Problems;
+            outcome.ReplyRejected = reply.Rejected;
             return outcome;
         }
 

@@ -29,7 +29,7 @@ namespace Bloom.Tests
 
         static ConversationDriver NewDriver(Game g, ILlmProvider p)
         {
-            if (replyPrompt == null) replyPrompt = File.ReadAllText(Path.Combine(root, "data", "prompts", "reply_v1.txt"), Encoding.UTF8);
+            if (replyPrompt == null) replyPrompt = File.ReadAllText(Path.Combine(root, "data", "prompts", "reply_v2.txt"), Encoding.UTF8);
             var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
             return new ConversationDriver(g, NewPipeline(p), store, replyPrompt);
         }

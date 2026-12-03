@@ -132,6 +132,32 @@ namespace Bloom.AI
             return n;
         }
 
+        /// <summary>
+        /// 検査の前に返事の体裁を整える（表示用の文だけ。数値には関係しない）。
+        /// 実モデルは文ごとに改行することが多い（2026-12-03 の1学期通しで、落ちた理由の大半が改行）。
+        /// 改行は取り除き、前の文が句点などで終わっていなければ「。」を補う。前後の空白とかぎかっこの囲みも外す。
+        /// </summary>
+        public static string NormalizeReply(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            var sb = new System.Text.StringBuilder();
+            foreach (var raw in lines)
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                if (sb.Length > 0)
+                {
+                    char last = sb[sb.Length - 1];
+                    if ("。！？!?…」）".IndexOf(last) < 0) sb.Append('。');
+                }
+                sb.Append(line);
+            }
+            string s = sb.ToString();
+            if (s.Length >= 2 && s[0] == '「' && s[s.Length - 1] == '」' && s.IndexOf('「', 1) < 0) s = s.Substring(1, s.Length - 2);
+            return s;
+        }
+
         /// <summary>問題の一覧を返す。空なら合格。</summary>
         public List<string> Check(string text, ReplyFacts facts)
         {

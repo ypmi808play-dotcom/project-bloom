@@ -38,22 +38,47 @@ namespace Bloom.Sim
         void SetupAi(string mode, Dictionary<string, string> opts)
         {
             driver = null;
-            if (mode != "demo") return;
+            if (mode != "demo" && mode != "ollama") return;
             string dir = Path.Combine(root, "data", "prompts");
-            var demo = new DemoProvider();
+            ILlmProvider llm;
             string dv;
-            if (opts.TryGetValue("delay", out dv) && dv != "1")
+            if (mode == "ollama")
             {
-                demo.DelayMs = int.Parse(dv, CultureInfo.InvariantCulture);
-                Say("（開発用: AI の応答に " + demo.DelayMs + " ミリ秒の遅延を入れます）");
+                // 方式A（D-010）: 手元の Ollama に接続する。モデルのダウンロードはしない。
+                string host, model;
+                opts.TryGetValue("host", out host);
+                opts.TryGetValue("model", out model);
+                var ollama = new OllamaProvider(host == "1" ? null : host, model == "1" ? null : model);
+                Say("（AI: " + ollama.Host + " の " + ollama.Model + " に接続しています……）");
+                if (Await(ollama.ConnectAsync(CancellationToken.None)))
+                {
+                    Say("（AI に接続しました。モデルを読み込んでいます……）");
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    Say(Await(ollama.WarmUpAsync(CancellationToken.None))
+                        ? "（読み込みました: " + (sw.ElapsedMilliseconds / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " 秒）"
+                        : "（読み込みに失敗しました: " + ollama.LastError + "。最初の会話で再挑戦します）");
+                }
+                else
+                    Say("（AI に接続できませんでした: " + ollama.LastError + "。選択肢で遊びます）");
+                llm = ollama;
             }
-            var pipeline = new ConversationPipeline(demo,
+            else
+            {
+                var demo = new DemoProvider();
+                if (opts.TryGetValue("delay", out dv) && dv != "1")
+                {
+                    demo.DelayMs = int.Parse(dv, CultureInfo.InvariantCulture);
+                    Say("（開発用: AI の応答に " + demo.DelayMs + " ミリ秒の遅延を入れます）");
+                }
+                llm = demo;
+            }
+            var pipeline = new ConversationPipeline(llm,
                 File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.txt"), Encoding.UTF8),
                 File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.schema.json"), Encoding.UTF8));
             var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
             var removed = store.Sanitize();
             if (removed.Count > 0) Say("（記憶の検査で " + removed.Count + " 件を取り除き、出来事から作り直しました）");
-            driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v1.txt"), Encoding.UTF8));
+            driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v2.txt"), Encoding.UTF8));
             driver.SyncMemory();
             string v;
             if (opts.ContainsKey("stream"))
@@ -82,7 +107,8 @@ namespace Bloom.Sim
             {
                 ulong seed = opts.TryGetValue("seed", out v) ? ulong.Parse(v, CultureInfo.InvariantCulture) : (ulong)DateTime.Now.Ticks;
                 g = Game.NewRun(data, seed);
-                Say("『ブルームノート』（仮） — コンソール版・" + (opts.TryGetValue("ai", out v) && v == "demo" ? "自由入力（開発用の簡易分類）" : "AIオフ"));
+                string aiName = opts.TryGetValue("ai", out v) ? v : "off";
+                Say("『ブルームノート』（仮） — コンソール版・" + (aiName == "demo" ? "自由入力（開発用の簡易分類）" : aiName == "ollama" ? "自由入力（Ollama）" : "AIオフ"));
                 Say("担当: " + data.Character.Name + "　シード: " + seed);
                 Say("どの画面でも q で中断（自動保存済み）、n で手帳、s で状態を表示します。");
             }
@@ -266,7 +292,7 @@ namespace Bloom.Sim
                 if (o == null) return false;
                 if (o.Kind == TurnKind.UseChoices)
                 {
-                    Say(lastTurnAbandoned ? "（選択肢から選んでください）" : "（うまく受け取れませんでした。選択肢から選んでください）");
+                    Say(!driver.AiAvailable ? "（AI との接続が切れたので、選択肢で続けます）" : lastTurnAbandoned ? "（選択肢から選んでください）" : "（うまく受け取れませんでした。選択肢から選んでください）");
                     int k2 = Ask(labels.GetRange(0, ch.Count).ToArray());
                     if (k2 < 0) return false;
                     ShowCheerBonus(g.Cheer(ch[k2].Intent));
@@ -471,7 +497,7 @@ namespace Bloom.Sim
                 if (o == null) return false;
                 if (o.Kind == TurnKind.UseChoices)
                 {
-                    Say(lastTurnAbandoned ? "（選択肢から選んでください）" : "（うまく受け取れませんでした。選択肢から選んでください）");
+                    Say(!driver.AiAvailable ? "（AI との接続が切れたので、選択肢で続けます）" : lastTurnAbandoned ? "（選択肢から選んでください）" : "（うまく受け取れませんでした。選択肢から選んでください）");
                     int k2 = Ask(labels.GetRange(0, conv.Choices.Count).ToArray());
                     if (k2 < 0) return false;
                     o = Turn(ct => driver.SubmitWeekendChoiceAsync(k2, ct));
@@ -540,6 +566,8 @@ namespace Bloom.Sim
             }
         }
 
+
+        static T Await<T>(Task<T> t) { return t.GetAwaiter().GetResult(); }
 
         /// <summary>
         /// 1往復を待ち表示つきで行う（M4-7、24 5章）。少し待つと「ノートに書いています」、

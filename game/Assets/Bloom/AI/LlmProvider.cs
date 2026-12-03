@@ -48,7 +48,7 @@ namespace Bloom.AI
     }
 
     /// <summary>
-    /// LLM の差し替え口。実装: AiOffProvider（AIなし）、FakeProvider（テスト用）、OllamaProvider（M4-0 の結果を見て追加）。
+    /// LLM の差し替え口。実装: AiOffProvider（AIなし）、FakeProvider（テスト用）、OllamaProvider（方式A、D-010・D-014）。
     /// 例外は投げず、失敗は LlmResult.Ok=false で返す（呼び出し側は必ず選択肢UIへフォールバックできること）。
     /// </summary>
     public interface ILlmProvider

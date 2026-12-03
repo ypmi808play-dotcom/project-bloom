@@ -57,6 +57,8 @@ namespace Bloom.AI
         public bool FromAi;
         public int Attempts;
         public List<string> Problems = new List<string>();
+        /// <summary>検査で落ちた AI の文（調査用。表示しない。200文字で切る）。</summary>
+        public List<string> Rejected = new List<string>();
     }
 
     /// <summary>
@@ -258,7 +260,7 @@ namespace Bloom.AI
                     result.Attempts++;
                     var res = await llm.GenerateAsync(request, null, ct).ConfigureAwait(false);
                     if (res == null || !res.Ok) { result.Problems.Add("llm: " + (res == null ? "null" : res.Error)); continue; }
-                    string text = (res.Text ?? "").Trim();
+                    string text = OutputChecker.NormalizeReply(res.Text);
                     var problems = checker.Check(text, facts);
                     if (problems.Count == 0)
                     {
@@ -267,6 +269,7 @@ namespace Bloom.AI
                         return result;
                     }
                     result.Problems.AddRange(problems);
+                    result.Rejected.Add(text.Length > 200 ? text.Substring(0, 200) : text);
                 }
             }
             catch (Exception e)
