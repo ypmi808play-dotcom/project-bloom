@@ -122,6 +122,8 @@ namespace Bloom.Tests
             var d2 = Classify(NewPipeline(new FakeProvider().Respond(J("I5", 0.9, "none", "P3", "夜に二人で出かける"))), "今度二人で出かけよう");
             Eq(DecisionKind.Redirect, d2.Kind, "promise tone");
             Eq(ToneViolation.Romance, d2.Tone, "romance flagged");
+            // 夜の外出（複数人でも）は寄り道の約束にしない（23 4.1、51 No.4）
+            Eq(DecisionKind.Redirect, Classify(NewPipeline(new FakeProvider().Respond(J("I5", 0.9, "none", "P3", "みんなでファミレス"))), "今夜、みんなでファミレス行こうか").Kind, "night outing");
             // 正しい約束は通る（成立は Game の確認UIで）
             var d3 = Classify(NewPipeline(new FakeProvider().Respond(J("I5", 0.9, "none", "P3", "クラスのみんなで商店街のかき氷"))),
                 "ライブが終わったら、クラスのみんなで商店街のかき氷を食べに行こう", Topic.T6Promise);

@@ -18,6 +18,7 @@ namespace Bloom.Tests
             Run("ai: Fake は登録順に応答し、尽きたら失敗、遅延はタイムアウト", FakeProviderBehavior);
             Run("ai: 依存の向きは AI→Core のみ", DependencyDirection);
             RunAiPipelineTests();
+            RunMemoryTests();
         }
 
         static void MiniJsonRoundTrip()

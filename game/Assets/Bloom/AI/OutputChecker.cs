@@ -11,6 +11,13 @@ namespace Bloom.AI
         public bool PromiseInPlay;
         public int MaxChars = 90;
         public int MaxSentences = 3;
+        /// <summary>
+        /// 触れてはいけない固有の名前（寄り道の場所・仕事の名前など）。渡した記憶・今週の出来事にない名前を入れる
+        /// （MemoryContext が作る）。出てきたら「存在しない出来事への言及」とみなす。
+        /// </summary>
+        public List<string> ForbiddenMentions = new List<string>();
+        /// <summary>数字を禁止する（得点・数値の捏造を防ぐ。05 4章④）。</summary>
+        public bool ForbidDigits = true;
     }
 
     /// <summary>
@@ -100,6 +107,10 @@ namespace Bloom.AI
 
             // 事実の捏造: 約束が場にないのに約束に触れる（23 4.3、05 4章「存在しない約束」）
             if (!facts.PromiseInPlay && s.Contains("約束")) problems.Add("fabrication: promise");
+            if (facts.ForbidDigits && s.Any(c => (c >= '0' && c <= '9') || (c >= '０' && c <= '９'))) problems.Add("fabrication: digits");
+            if (facts.ForbiddenMentions != null)
+                foreach (var name in facts.ForbiddenMentions)
+                    if (!string.IsNullOrEmpty(name) && s.Contains(name)) problems.Add("fabrication: " + name);
 
             return problems;
         }

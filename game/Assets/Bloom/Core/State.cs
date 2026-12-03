@@ -218,5 +218,11 @@ namespace Bloom.Core
         public int TermScore;
         public Rank FinalRank;
         public string Carryover = "";
+
+        /// <summary>
+        /// 記憶（M4-3）。セーブに含めるためここに置くが、規則は読まない（MemoryData.cs 参照）。
+        /// 古いセーブでは null になりうる。Bloom.AI 側が必要なときに作る。
+        /// </summary>
+        public MemoryBook Memory = new MemoryBook();
     }
 }

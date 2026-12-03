@@ -3,7 +3,7 @@
 記憶と言葉で育てる、オリジナル学園アイドル育成シミュレーション。
 
 - 企画: C-1『ブルームノート』段階拡張案（[docs/DECISIONS.md](docs/DECISIONS.md) D-001）
-- 現在: Phase 1 / M3 コアループ（AIなし）実装中（進捗はロードマップの M3 節）
+- 現在: Phase 1 / M4 AI統合（系統A: 実モデルなしで進む開発を先行。進捗はロードマップの M4 節）
 - ロードマップ: [docs/phase1/10_PHASE1_ROADMAP.md](docs/phase1/10_PHASE1_ROADMAP.md)
 - Phase 0 調査: [docs/phase0/](docs/phase0/)
 
@@ -20,6 +20,9 @@
 | `art_rough/` | AI生成を含むラフ素材（**Git管理外**） |
 
 ## 運用ルール
+
+AIエージェント向けの追加指示（報告は日本語、系統A／B の扱いなど）は [CLAUDE.md](CLAUDE.md)。
+
 
 1. 高負荷作業（LLM推論、Unity起動・ビルド、画像生成）の前に必ず実行:
    ```powershell

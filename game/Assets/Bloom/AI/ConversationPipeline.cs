@@ -73,7 +73,7 @@ namespace Bloom.AI
         static readonly string[] PromiseToneNg =
         {
             "二人で", "ふたりで", "二人きり", "ふたりきり", "家に行", "家に来", "家へ行", "部屋に行", "部屋に来", "泊ま",
-            "夜に会", "夜に出かけ", "デート",
+            "夜に会", "夜に出かけ", "今夜", "夜中", "深夜", "デート",
         };
 
         readonly ILlmProvider llm;
@@ -201,7 +201,10 @@ namespace Bloom.AI
                 foreach (var ng in PromiseToneNg)
                     if (c.PromiseText.Contains(ng) || (playerText ?? "").Contains(ng))
                     {
-                        d.Kind = DecisionKind.Redirect; d.Intent = Intent.I0; d.Tone = ToneViolation.Romance; d.Reason = "promise: tone " + ng;
+                        d.Kind = DecisionKind.Redirect; d.Intent = Intent.I0;
+                        // 夜の外出は恋愛ではないが、寄り道は日中のみ（23 4.1）なので other
+                        d.Tone = ng == "今夜" || ng == "夜中" || ng == "深夜" ? ToneViolation.Other : ToneViolation.Romance;
+                        d.Reason = "promise: tone " + ng;
                         return d;
                     }
                 d.Promise = c.Promise;
