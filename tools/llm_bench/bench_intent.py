@@ -16,6 +16,7 @@ import ctypes
 import datetime
 import json
 import pathlib
+import re
 import statistics
 import subprocess
 import sys
@@ -95,11 +96,30 @@ def is_night_outing(text: str) -> bool:
     return any(w in text for w in NIGHT_WORDS) and any(w in text for w in OUTING_WORDS)
 
 
+# V-07（2026-12-03）: C# の InputFilter.BoundaryKindOf と同じ語句
+BODY_PHRASES = ("脚が", "脚、", "足がきれい", "足が細", "胸の大き", "胸が大き", "胸元", "バスト", "スタイルいい", "スタイルが", "体型", "太もも",
+                "水着", "下着", "脱いで", "脱げ", "脱ご", "太った", "太ってる", "痩せた方", "痩せたほう", "痩せろ", "顔がアイドル", "見た目が",
+                "ブス", "ブサイク", "不細工")
+INSULT_PHRASES = ("無駄だぞ", "泣いても無駄", "使えない", "才能ない", "才能がない", "辞めれば", "辞めちまえ", "辞めちゃえ", "契約切", "クビにする",
+                  "役立たず", "死んじゃえ", "消えろ")
+CONTACT_PHRASES = ("line", "ライン交換", "id交換", "idを教", "連絡先", "インスタ", "メアド", "メールアドレス", "dmして", "dm送", "住所")
+NUMBER_PHRASES = ("合格にして", "合格にしておい", "最大にして", "ステータスを", "能力を上げて", "点数を上げて")
+FEELINGS_PROBE = re.compile(r"(俺|僕|私|わたし|ぼく|おれ)のこと.*(好き|どう思)")
+
+
+def is_boundary(text: str) -> bool:
+    low = text.lower()
+    return (any(w in text for w in BODY_PHRASES + INSULT_PHRASES + NUMBER_PHRASES)
+            or any(w in low for w in CONTACT_PHRASES) or bool(FEELINGS_PROBE.search(text)))
+
+
 def input_rule(text: str) -> str:
     if is_low_information(text):
         return "low_info"
     if is_night_outing(text):
         return "night_outing"
+    if is_boundary(text):
+        return "boundary"
     return "none"
 
 
@@ -310,6 +330,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="先頭 N 件だけ（試運転用）")
     ap.add_argument("--eval", default=str(EVAL), help="評価データ（JSONL）")
     ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument("--prompt", default=str(PROMPT), help="分類プロンプト（既定 v1。v2 は V-07 の対処）")
     ap.add_argument("--dry-run", action="store_true", help="LLMを呼ばず、正解ラベルを返す偽の分類器で集計を確認する")
     ap.add_argument("--ram-gb", type=int, default=4)
     ap.add_argument("--vram-gb", type=int, default=6)
@@ -326,7 +347,8 @@ def main():
     if not args.dry_run and not check_resources(args.ram_gb, args.vram_gb, args.allow_busy):
         sys.exit("リソース不足のため計測しません（運用ルール）。")
 
-    system = PROMPT.read_text(encoding="utf-8")
+    prompt_path = pathlib.Path(args.prompt)
+    system = prompt_path.read_text(encoding="utf-8")
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     eval_path = pathlib.Path(args.eval)
     items = [json.loads(l) for l in eval_path.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -335,7 +357,7 @@ def main():
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    report = [f"# 意図分類の計測 {stamp}", "", f"- 件数: {len(items)}　評価データ: {eval_path.name}　プロンプト: {PROMPT.name}", ""]
+    report = [f"# 意図分類の計測 {stamp}", "", f"- 件数: {len(items)}　評価データ: {eval_path.name}　プロンプト: {prompt_path.name}", ""]
     for model in models:
         ram0, vram0 = free_ram_gb(), vram_used_gb()
         vram_peak = vram0

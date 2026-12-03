@@ -12,6 +12,8 @@ namespace Bloom.Sim
     ///   Bloom.Sim play [--seed N] [--load path] [--ai off|demo|ollama] [--model name] [--host url] [--stream] [--log [dir]] [--delay ms] [--save path]   コンソールで1学期を遊ぶ（demo: 自由入力を開発用の簡易分類で試す、ollama: 手元の Ollama に接続（既定 gemma4:e4b）、stream: 配信モード、log: 会話ログ、delay: 待ち表示を試す人工遅延）
     ///   Bloom.Sim sim [--runs N] [--policy all|random|greedy|greedynoflow] [--seed N] [--out path]
     ///   Bloom.Sim aiterm [--seed N] [--model name] [--host url] [--stream] [--out path]   実モデルで1学期を自動で通し、会話の計測を書く（系統B・B4）
+    ///   Bloom.Sim retrieval [--books N] [--eval path] [--out path]   V-06: 30週分の記憶で、質問に関係する記憶が上位5件に入る率
+    ///   Bloom.Sim safety [--stream] [--model name] [--eval path]   V-07: 不適切な入力の見逃し・普通の発言の過検出（実モデル、系統B）
     ///   Bloom.Sim auto [--seed N]                 貪欲方策で1ランを自動プレイし、ログと手帳を表示
     /// </summary>
     public static class Program
@@ -30,8 +32,10 @@ namespace Bloom.Sim
                 case "auto": return Auto(data, opts);
                 case "play": return new ConsolePlay(data, root).Run(opts);
                 case "aiterm": return AiTermRunner.Execute(data, root, opts);
+                case "retrieval": return RetrievalBench.Execute(data, root, opts);
+                case "safety": return SafetyBench.Execute(data, root, opts);
                 default:
-                    Console.WriteLine("usage: play | sim | auto | aiterm");
+                    Console.WriteLine("usage: play | sim | auto | aiterm | retrieval | safety");
                     return 2;
             }
         }

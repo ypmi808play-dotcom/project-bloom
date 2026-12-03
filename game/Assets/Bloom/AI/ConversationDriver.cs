@@ -166,6 +166,7 @@ namespace Bloom.AI
         {
             SyncMemory();
             if (Notebook == null) return new NotebookWriteReport { Skipped = "no writer" };
+            Notebook.StreamingMode = StreamingMode;
             return await Notebook.WriteAsync(memory, MemoryRules.IdolIdOf(game.S), ct).ConfigureAwait(false);
         }
 

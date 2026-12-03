@@ -30,7 +30,7 @@ namespace Bloom.Tests
         {
             if (promptText == null)
             {
-                promptText = File.ReadAllText(Path.Combine(root, "data", "prompts", "intent_classifier_v1.txt"), Encoding.UTF8);
+                promptText = File.ReadAllText(Path.Combine(root, "data", "prompts", "intent_classifier_v2.txt"), Encoding.UTF8);
                 schemaText = File.ReadAllText(Path.Combine(root, "data", "prompts", "intent_classifier_v1.schema.json"), Encoding.UTF8);
             }
             return new ConversationPipeline(p, promptText, schemaText);

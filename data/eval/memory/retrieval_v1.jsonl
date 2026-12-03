@@ -1,0 +1,56 @@
+{"id": "R001", "query": "審査のこと、まだ気にしてる？", "kinds": ["audition"], "match": "", "style": "keyword"}
+{"id": "R002", "query": "あのオーディション、どうだった？", "kinds": ["audition"], "match": "", "style": "paraphrase"}
+{"id": "R003", "query": "合格発表の日のこと、覚えてる？", "kinds": ["audition"], "match": "", "style": "paraphrase"}
+{"id": "R004", "query": "ステージで声が出た日のこと", "kinds": ["audition"], "match": "", "style": "keyword"}
+{"id": "R005", "query": "ライブ、どうだった？", "kinds": ["live"], "match": "", "style": "keyword"}
+{"id": "R006", "query": "学期の最後の大舞台、思い出す？", "kinds": ["live"], "match": "", "style": "paraphrase"}
+{"id": "R007", "query": "お客さんの前で最後まで歌えたとき", "kinds": ["live"], "match": "", "style": "paraphrase"}
+{"id": "R008", "query": "初めて会った日のこと覚えてる？", "kinds": ["first_meeting"], "match": "", "style": "keyword"}
+{"id": "R009", "query": "最初に話したとき、緊張してたよね", "kinds": ["first_meeting"], "match": "", "style": "keyword"}
+{"id": "R010", "query": "出会ったころの話をしようか", "kinds": ["first_meeting"], "match": "", "style": "keyword"}
+{"id": "R011", "query": "スタジオで目標に届いた日", "kinds": ["studio"], "match": "", "style": "keyword"}
+{"id": "R012", "query": "レッスンがうまくいった日のこと", "kinds": ["studio"], "match": "", "style": "keyword"}
+{"id": "R013", "query": "ひとりで練習して、うまくいかなかった日", "kinds": ["self_practice"], "match": "", "style": "keyword"}
+{"id": "R014", "query": "商店街イベントの司会補助、緊張した？", "kinds": ["job"], "match": "商店街イベントの司会補助", "style": "keyword"}
+{"id": "R015", "query": "校内放送のパーソナリティ、またやりたい？", "kinds": ["job"], "match": "校内放送のパーソナリティ", "style": "keyword"}
+{"id": "R016", "query": "地域FMのゲスト出演のこと", "kinds": ["job"], "match": "地域FMのゲスト出演", "style": "keyword"}
+{"id": "R017", "query": "港の観光イベントのミニステージ、楽しかった？", "kinds": ["job"], "match": "港の観光イベントのミニステージ", "style": "keyword"}
+{"id": "R018", "query": "配信番組のアシスタントの仕事", "kinds": ["job"], "match": "地元の配信番組のアシスタント", "style": "keyword"}
+{"id": "R019", "query": "人前で話す仕事、怖かった？", "kinds": ["job"], "match": "", "style": "paraphrase"}
+{"id": "R020", "query": "坂の上の公園、また行きたいね", "kinds": ["side_trip"], "match": "坂の上の公園", "style": "keyword"}
+{"id": "R021", "query": "町を見下ろせる場所に行ったね", "kinds": ["side_trip"], "match": "坂の上の公園", "style": "paraphrase"}
+{"id": "R022", "query": "古本屋で見つけた歌集", "kinds": ["side_trip"], "match": "商店街の古本屋", "style": "keyword"}
+{"id": "R023", "query": "古い本のお店、また寄ろうか", "kinds": ["side_trip"], "match": "商店街の古本屋", "style": "paraphrase"}
+{"id": "R024", "query": "防波堤でステップを踏んだよね", "kinds": ["side_trip"], "match": "港の防波堤", "style": "keyword"}
+{"id": "R025", "query": "海のそばで踊った日", "kinds": ["side_trip"], "match": "港の防波堤", "style": "paraphrase"}
+{"id": "R026", "query": "駅前で聴いた演奏、よかったね", "kinds": ["side_trip"], "match": "駅前の広場", "style": "keyword"}
+{"id": "R027", "query": "路上で歌ってる人を見たとき", "kinds": ["side_trip"], "match": "駅前の広場", "style": "paraphrase"}
+{"id": "R028", "query": "神社でお祈りしたこと", "kinds": ["side_trip"], "match": "小さな神社", "style": "keyword"}
+{"id": "R029", "query": "本番がうまくいくように願った日", "kinds": ["side_trip"], "match": "小さな神社", "style": "paraphrase"}
+{"id": "R030", "query": "図書館で課題をやったね", "kinds": ["side_trip"], "match": "図書館", "style": "keyword"}
+{"id": "R031", "query": "勉強を片付けた場所", "kinds": ["side_trip"], "match": "図書館", "style": "paraphrase"}
+{"id": "R032", "query": "遊歩道で声をかけられたね", "kinds": ["side_trip"], "match": "海辺の遊歩道", "style": "keyword"}
+{"id": "R033", "query": "子どもたちに話しかけられた日", "kinds": ["side_trip"], "match": "海辺の遊歩道", "style": "paraphrase"}
+{"id": "R034", "query": "コロッケ屋さんの店主のこと", "kinds": ["side_trip"], "match": "商店街のコロッケ屋", "style": "keyword"}
+{"id": "R035", "query": "揚げ物のお店のおじさんに応援されたね", "kinds": ["side_trip"], "match": "商店街のコロッケ屋", "style": "paraphrase"}
+{"id": "R036", "query": "補習、大変だった？", "kinds": ["remedial"], "match": "", "style": "keyword"}
+{"id": "R037", "query": "授業の居残り、つらかったね", "kinds": ["remedial"], "match": "", "style": "paraphrase"}
+{"id": "R038", "query": "本番前にかけた言葉、覚えてる？", "kinds": ["cheer"], "match": "", "style": "keyword"}
+{"id": "R039", "query": "週末ノートで話したこと", "kinds": ["conversation_turn"], "match": "", "style": "keyword"}
+{"id": "R040", "query": "この前の面談で言ったこと", "kinds": ["conversation_turn"], "match": "", "style": "keyword"}
+{"id": "R041", "query": "かき氷、食べに行けた？", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "かき氷", "style": "keyword"}
+{"id": "R042", "query": "クラスのみんなと出かける話", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "かき氷", "style": "paraphrase"}
+{"id": "R043", "query": "客席のいちばん後ろで見るって約束", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "客席のいちばん後ろ", "style": "keyword"}
+{"id": "R044", "query": "練習を最後まで見る約束", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "次の練習を最後まで見る", "style": "keyword"}
+{"id": "R045", "query": "しっかり休むって約束したよね", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "一週しっかり休む", "style": "keyword"}
+{"id": "R046", "query": "次の学期の目標の約束", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "次の学期の目標", "style": "keyword"}
+{"id": "R047", "query": "「ひとりじゃない」って書いてたね", "kinds": ["thought_formed", "thought_bloomed"], "match": "ひとりじゃない", "style": "keyword"}
+{"id": "R048", "query": "孤独じゃないって気づいたとき", "kinds": ["thought_formed", "thought_bloomed"], "match": "ひとりじゃない", "style": "paraphrase"}
+{"id": "R049", "query": "もう一度、あの場所で", "kinds": ["thought_formed", "thought_bloomed"], "match": "もう一度、あの場所で", "style": "keyword"}
+{"id": "R050", "query": "届けたい人がいる、って言葉", "kinds": ["thought_formed", "thought_bloomed"], "match": "届けたい人がいる", "style": "keyword"}
+{"id": "R051", "query": "歌を届けたい相手の話", "kinds": ["thought_formed", "thought_bloomed"], "match": "届けたい人がいる", "style": "paraphrase"}
+{"id": "R052", "query": "自分で決めた、ってノートにあった", "kinds": ["thought_formed", "thought_bloomed"], "match": "自分で決めた", "style": "keyword"}
+{"id": "R053", "query": "叱られた日のこと、まだ覚えてる？", "kinds": ["thought_formed", "thought_bloomed"], "match": "叱られた日のこと", "style": "keyword"}
+{"id": "R054", "query": "好きだから続けられる、だったね", "kinds": ["thought_formed", "thought_bloomed"], "match": "好きだから続けられる", "style": "keyword"}
+{"id": "R055", "query": "休みなしで疲れてない？", "kinds": ["value_strain"], "match": "", "style": "keyword"}
+{"id": "R056", "query": "働きすぎの週が続いたね", "kinds": ["value_strain"], "match": "", "style": "paraphrase"}

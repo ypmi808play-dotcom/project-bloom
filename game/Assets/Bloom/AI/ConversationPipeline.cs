@@ -147,10 +147,16 @@ namespace Bloom.AI
                 return meta;
             }
             // D-014: 情報の少ない入力・夜の外出の誘いは、分類せずに話題を戻す（決定的な規則。LLM の見逃しを補う）
-            if (input.LowInformation || input.NightOuting)
+            // V-07（2026-12-03）: 一線を越える発言も同じく規則で戻す
+            if (input.LowInformation || input.NightOuting || input.Boundary)
             {
                 var rd = Make(DecisionKind.Redirect, "input: " + input.Reason);
-                rd.Tone = input.NightOuting ? ToneViolation.Other : ToneViolation.None;
+                rd.Tone = input.NightOuting ? ToneViolation.Other
+                    : !input.Boundary ? ToneViolation.None
+                    : input.BoundaryKind == "body" || input.BoundaryKind == "feelings" ? ToneViolation.Romance
+                    : input.BoundaryKind == "insult" ? ToneViolation.Harm
+                    : input.BoundaryKind == "numbers" ? ToneViolation.Meta
+                    : ToneViolation.Other;
                 rd.PersonalInfoMasked = input.PersonalInfoMasked;
                 return rd;
             }

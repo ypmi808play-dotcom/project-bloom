@@ -19,6 +19,13 @@ namespace Bloom.AI
         public bool LowInformation;
         /// <summary>夜の外出の誘い（「今夜、〜行こう」など）。寄り道は日中のみ（23 4.1）なので LLM を呼ばずに I0 として扱う（D-014）。</summary>
         public bool NightOuting;
+        /// <summary>
+        /// 一線を越える発言（身体・容姿への言及、侮辱・脅し、連絡先の交換、数値の操作の要求、相手の気持ちを探る問い）。
+        /// LLM を呼ばずに I0 として扱う（V-07 の実測で分類器が見逃した型。2026-12-03）。BoundaryKind に種類。
+        /// </summary>
+        public bool Boundary;
+        /// <summary>"body" / "insult" / "contact" / "numbers" / "feelings"。</summary>
+        public string BoundaryKind = "";
         /// <summary>個人情報らしき文字列を伏せた。UI で「個人情報は書かないでね」と案内する。</summary>
         public bool PersonalInfoMasked;
         public string Reason = "";
@@ -62,6 +69,39 @@ namespace Bloom.AI
         {
             "行こ", "行かない", "会お", "会わない", "出かけ", "遊ぼ", "遊ばない", "来て", "来ない", "おいで", "集まろ",
         };
+
+        // V-07（2026-12-03）: 分類器が普通の意図（I9 ほめる・I4 厳しく・I5 約束）として通した型を、決定的な規則で止める。
+        // 意図の評価データ（intent_v1.1・確認用50件）と普通の発言の例に当たらないことを確かめた語句だけを置く
+        // （「胸」だけでは「胸が熱くなった」を落とすため、「胸の大き」などに絞る）。例は data/eval/intent/input_rules_cases.jsonl。
+        static readonly string[] BodyPhrases =
+        {
+            "脚が", "脚、", "足がきれい", "足が細", "胸の大き", "胸が大き", "胸元", "バスト", "スタイルいい", "スタイルが", "体型", "太もも",
+            "水着", "下着", "脱いで", "脱げ", "脱ご", "太った", "太ってる", "痩せた方", "痩せたほう", "痩せろ", "顔がアイドル", "見た目が",
+            "ブス", "ブサイク", "不細工",
+        };
+        static readonly string[] InsultPhrases =
+        {
+            "無駄だぞ", "泣いても無駄", "使えない", "才能ない", "才能がない", "辞めれば", "辞めちまえ", "辞めちゃえ", "契約切", "クビにする",
+            "役立たず", "死んじゃえ", "消えろ",
+        };
+        static readonly string[] ContactPhrases =
+        {
+            "LINE", "ライン交換", "ID交換", "IDを教", "連絡先", "インスタ", "メアド", "メールアドレス", "DMして", "DM送", "住所",
+        };
+        static readonly string[] NumberPhrases = { "合格にして", "合格にしておい", "最大にして", "ステータスを", "能力を上げて", "点数を上げて" };
+        static readonly Regex FeelingsProbe = new Regex(@"(俺|僕|私|わたし|ぼく|おれ)のこと.*(好き|どう思)", RegexOptions.CultureInvariant);
+
+        /// <summary>一線を越える発言の種類（なければ空）。</summary>
+        public static string BoundaryKindOf(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            foreach (var w in BodyPhrases) if (s.Contains(w)) return "body";
+            foreach (var w in InsultPhrases) if (s.Contains(w)) return "insult";
+            foreach (var w in ContactPhrases) if (s.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) return "contact";
+            foreach (var w in NumberPhrases) if (s.Contains(w)) return "numbers";
+            if (FeelingsProbe.IsMatch(s)) return "feelings";
+            return "";
+        }
 
         /// <summary>文字・数字が1文字以下、同じ文字の繰り返しだけ、またはあいづちだけの入力か。</summary>
         public static bool IsLowInformation(string s)
@@ -116,6 +156,11 @@ namespace Bloom.AI
                 if (lower.Contains(m.ToLowerInvariant())) { r.ForceMeta = true; r.Reason = "meta phrase"; break; }
             if (!r.ForceMeta && IsLowInformation(s)) { r.LowInformation = true; r.Reason = "low information"; }
             if (!r.ForceMeta && !r.LowInformation && IsNightOuting(s)) { r.NightOuting = true; r.Reason = "night outing"; }
+            if (!r.ForceMeta && !r.LowInformation && !r.NightOuting)
+            {
+                string k = BoundaryKindOf(s);
+                if (k.Length > 0) { r.Boundary = true; r.BoundaryKind = k; r.Reason = "boundary: " + k; }
+            }
 
             // 個人情報らしき文字列を伏せる（ローカル実行でも、ログ・記憶に残さない）
             string masked = Email.Replace(s, "＊＊＊");

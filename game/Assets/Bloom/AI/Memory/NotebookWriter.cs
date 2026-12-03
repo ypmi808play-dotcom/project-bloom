@@ -57,6 +57,62 @@ namespace Bloom.AI.Memory
         public double Temperature { get; set; } = 0.7;
         /// <summary>学期の週数。この週の振り返りは学期全体の振り返り（MemoryKeeper.WriteTermReview）。</summary>
         public int TermWeeks { get; set; } = 10;
+        /// <summary>配信モード（M4-8）。AI の文に配信用の追加の禁止語の検査をかける（2026-12-03 ユーザー判断）。</summary>
+        public bool StreamingMode { get; set; }
+        /// <summary>
+        /// 1学期で海・天気のたとえを使ってよい回数（手帳と振り返りの合計。2026-12-03 ユーザー判断: 1回目の実測で振り返り9件中8件に出たため）。
+        /// 使い切ったあとにたとえを書いた文は落として書き直させる。
+        /// </summary>
+        public int MetaphorBudget { get; set; } = 2;
+
+        /// <summary>たとえとして数える語（海・天気）。</summary>
+        public static readonly string[] MetaphorWords = { "海", "波", "水面", "凪", "潮", "雲", "雨", "天気", "晴れ", "嵐", "風" };
+
+        static bool HasMetaphor(string text)
+        {
+            foreach (var w in MetaphorWords) if (text.Contains(w)) return true;
+            return false;
+        }
+
+        /// <summary>この記憶の文に、すでに AI の文でたとえを使った回数。</summary>
+        static int MetaphorsUsed(RunMemoryStore store, string idol)
+        {
+            return store.Memories(idol).Count(m => m.SummarySource == "ai" && HasMetaphor(m.Summary))
+                 + store.Reflections(idol).Count(r => r.TextSource == "ai" && HasMetaphor(r.Text));
+        }
+
+        /// <summary>約束の記録の「」の中（約束の中身）。約束でなければ空。AI の文はこれをそのまま含む必要がある。</summary>
+        public static string PromiseContent(MemoryRecord m)
+        {
+            if (m == null || !m.Kind.StartsWith("promise", StringComparison.Ordinal)) return "";
+            string s = m.Summary ?? "";
+            int a = s.IndexOf('「'), b = s.LastIndexOf('」');
+            return a >= 0 && b > a + 1 ? s.Substring(a + 1, b - a - 1) : "";
+        }
+
+        /// <summary>配信モードで画面に出してよい文か（AI の文が配信用の禁止語を含まない）。</summary>
+        public static bool PassesStreaming(string text)
+        {
+            return OutputChecker.StreamingWordProblems(text).Count == 0;
+        }
+
+        /// <summary>採用の前の、書き手の側の検査（たとえの回数・約束の中身・配信モード）。null なら合格。</summary>
+        string PreCheck(string text, bool metaphorAllowed, string promise)
+        {
+            if (!metaphorAllowed && HasMetaphor(text)) return "metaphor: over budget";
+            if (promise.Length > 0 && !text.Contains(promise)) return "promise: content changed";
+            if (StreamingMode)
+            {
+                var p = OutputChecker.StreamingWordProblems(text);
+                if (p.Count > 0) return p[0];
+            }
+            return null;
+        }
+
+        static string MetaphorLine(bool allowed)
+        {
+            return allowed ? "たとえ（海・天気・本）は使わなくてよい。使うなら1つだけ。" : "海・波・水面・天気・風のたとえは使わない。";
+        }
 
         public NotebookWriter(ILlmProvider llm, string summaryPrompt, string reflectionPrompt)
         {
@@ -95,7 +151,7 @@ namespace Bloom.AI.Memory
             return "第" + week.ToString(System.Globalization.CultureInfo.InvariantCulture) + "週";
         }
 
-        static string SummaryUser(MemoryRecord m)
+        static string SummaryUser(MemoryRecord m, bool metaphorAllowed)
         {
             var sb = new StringBuilder();
             sb.Append("# 出来事\n");
@@ -104,10 +160,13 @@ namespace Bloom.AI.Memory
             sb.Append("- 記録: ").Append(m.Summary).Append('\n');
             sb.Append("\n# 書くこと\nこの出来事を、文が手帳に書く1〜2文にする（").Append(SummaryTargetChars).Append("文字以内）。");
             sb.Append("「記録」にない出来事・場所・人・約束・数字は書かない。");
+            string promise = PromiseContent(m);
+            if (promise.Length > 0) sb.Append("約束の中身「").Append(promise).Append("」は、言い換えずにそのまま「」に入れて書く。");
+            sb.Append(MetaphorLine(metaphorAllowed));
             return sb.ToString();
         }
 
-        static string ReflectionUser(ReflectionRecord r, IList<MemoryRecord> sources, bool termReview)
+        static string ReflectionUser(ReflectionRecord r, IList<MemoryRecord> sources, bool termReview, bool metaphorAllowed)
         {
             var sb = new StringBuilder();
             sb.Append(termReview ? "# 学期の終わりの振り返り\nこの学期のノートを最初から読み返して、" : "# 週末の振り返り\n" + WeekLabel(r.Week) + "のノートを読み返して、");
@@ -115,6 +174,8 @@ namespace Bloom.AI.Memory
             foreach (var m in sources) sb.Append("- ").Append(WeekLabel(m.Week)).Append("（").Append(KindLabel(m.Kind)).Append("）: ").Append(m.Summary).Append('\n');
             sb.Append("\n# 書くこと\n2〜4文、120文字以内。上の記録にない出来事・場所・人・約束・数字は書かない。");
             if (termReview) sb.Append("記録のそれぞれに、ひとことずつ触れる。");
+            sb.Append("約束に触れるときは、中身をぼかさず具体的に書く。");
+            sb.Append(MetaphorLine(metaphorAllowed));
             return sb.ToString();
         }
 
@@ -147,13 +208,16 @@ namespace Bloom.AI.Memory
                 if (ct.IsCancellationRequested || !llm.IsAvailable || requests >= MaxRequestsPerCall) return rep;
                 attempted.Add(m.Id);
                 rep.SummaryTried++;
+                bool metaphorOk = MetaphorsUsed(store, idol) < MetaphorBudget;
+                string promise = PromiseContent(m);
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     if (requests >= MaxRequestsPerCall) break;
                     requests++;
-                    string text = await RequestAsync(summaryPrompt, SummaryUser(m), 160, rep, ct).ConfigureAwait(false);
+                    string text = await RequestAsync(summaryPrompt, SummaryUser(m, metaphorOk), 160, rep, ct).ConfigureAwait(false);
                     if (text == null) break;   // 通信の失敗は書き直しても同じ。定型文のまま
-                    string err;
+                    string err = PreCheck(text, metaphorOk, promise);
+                    if (err != null) { rep.Rejections.Add(err); continue; }
                     if (store.TrySetSummary(idol, m.Id, text, "ai", out err)) { rep.SummaryAi++; rep.Adopted.Add(m.Id + ": " + text); break; }
                     rep.Rejections.Add(err);
                 }
@@ -172,13 +236,15 @@ namespace Bloom.AI.Memory
                 bool termReview = r.Week == TermWeeks;
                 attempted.Add(r.Id);
                 rep.ReflectionTried++;
+                bool metaphorOk = MetaphorsUsed(store, idol) < MetaphorBudget;
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     if (requests >= MaxRequestsPerCall) break;
                     requests++;
-                    string text = await RequestAsync(reflectionPrompt, ReflectionUser(r, sources, termReview), 240, rep, ct).ConfigureAwait(false);
+                    string text = await RequestAsync(reflectionPrompt, ReflectionUser(r, sources, termReview, metaphorOk), 240, rep, ct).ConfigureAwait(false);
                     if (text == null) break;
-                    string err;
+                    string err = PreCheck(text, metaphorOk, "");
+                    if (err != null) { rep.Rejections.Add(err); continue; }
                     if (store.TrySetReflectionText(idol, r.Id, text, "ai", out err)) { rep.ReflectionAi++; rep.Adopted.Add(r.Id + ": " + text); break; }
                     rep.Rejections.Add(err);
                 }

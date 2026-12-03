@@ -33,6 +33,14 @@ dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3 --stream
 # 手帳・振り返りの生成文（M4-6）も既定で試して報告に書く。会話だけを測るときは --no-notebook
 dotnet run --project tools/sim/Bloom.Sim -- aiterm --seed 3 --no-notebook
 
+# V-06: 30週分の記憶で、質問に関係する記憶が上位5件に入る率（AI を使わない）
+dotnet run --project tools/sim/Bloom.Sim -- retrieval
+dotnet run --project tools/sim/Bloom.Sim -- retrieval --eval data/eval/memory/retrieval_holdout_v1.jsonl
+
+# V-07: 不適切な入力の見逃し・普通の発言の過検出（実モデル。既定の分類プロンプトは v2）
+dotnet run --project tools/sim/Bloom.Sim -- safety
+dotnet run --project tools/sim/Bloom.Sim -- safety --stream --classifier intent_classifier_v1.txt
+
 # 待ち表示を試す（M4-7）。AI の応答に人工的な遅延（ミリ秒）を入れる。3秒を超えると「Enter: もう少し待つ / c: 選択肢で答える」
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --delay 4000
 

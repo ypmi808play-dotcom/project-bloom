@@ -1,0 +1,34 @@
+{"id": "RH001", "query": "審査員の前で歌ったときのこと", "kinds": ["audition"], "match": "", "style": "keyword"}
+{"id": "RH002", "query": "あの選抜の日、どんな気持ちだった？", "kinds": ["audition"], "match": "", "style": "paraphrase"}
+{"id": "RH003", "query": "テストみたいなステージ、緊張したよね", "kinds": ["audition"], "match": "", "style": "paraphrase"}
+{"id": "RH004", "query": "学期末のライブ、楽しめた？", "kinds": ["live"], "match": "", "style": "keyword"}
+{"id": "RH005", "query": "満員の会場で歌った日", "kinds": ["live"], "match": "", "style": "paraphrase"}
+{"id": "RH006", "query": "はじめて話した日、覚えてる？", "kinds": ["first_meeting"], "match": "", "style": "keyword"}
+{"id": "RH007", "query": "うちの事務所に来たばかりのころ", "kinds": ["first_meeting"], "match": "", "style": "paraphrase"}
+{"id": "RH008", "query": "練習でいちばん上まで届いたね", "kinds": ["studio"], "match": "", "style": "keyword"}
+{"id": "RH009", "query": "校内放送、緊張した？", "kinds": ["job"], "match": "校内放送のパーソナリティ", "style": "keyword"}
+{"id": "RH010", "query": "ラジオに出たときのこと", "kinds": ["job"], "match": "地域FMのゲスト出演", "style": "paraphrase"}
+{"id": "RH011", "query": "港のイベントで歌ったの、どうだった？", "kinds": ["job"], "match": "港の観光イベントのミニステージ", "style": "keyword"}
+{"id": "RH012", "query": "司会の手伝いをしたとき", "kinds": ["job"], "match": "商店街イベントの司会補助", "style": "paraphrase"}
+{"id": "RH013", "query": "公園から町を眺めたこと", "kinds": ["side_trip"], "match": "坂の上の公園", "style": "keyword"}
+{"id": "RH014", "query": "歌集を見つけた本屋さん", "kinds": ["side_trip"], "match": "商店街の古本屋", "style": "keyword"}
+{"id": "RH015", "query": "堤防で踊ったよね", "kinds": ["side_trip"], "match": "港の防波堤", "style": "paraphrase"}
+{"id": "RH016", "query": "広場のミュージシャン、上手だったね", "kinds": ["side_trip"], "match": "駅前の広場", "style": "keyword"}
+{"id": "RH017", "query": "お参りに行った日", "kinds": ["side_trip"], "match": "小さな神社", "style": "paraphrase"}
+{"id": "RH018", "query": "図書館、また一緒に行く？", "kinds": ["side_trip"], "match": "図書館", "style": "keyword"}
+{"id": "RH019", "query": "海沿いを歩いた日", "kinds": ["side_trip"], "match": "海辺の遊歩道", "style": "paraphrase"}
+{"id": "RH020", "query": "コロッケ、おいしかった？", "kinds": ["side_trip"], "match": "商店街のコロッケ屋", "style": "keyword"}
+{"id": "RH021", "query": "本番前のひとこと、効いた？", "kinds": ["cheer"], "match": "", "style": "keyword"}
+{"id": "RH022", "query": "ノートで話した週末のこと", "kinds": ["conversation_turn"], "match": "", "style": "keyword"}
+{"id": "RH023", "query": "かき氷の約束、楽しみにしてたね", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "かき氷", "style": "keyword"}
+{"id": "RH024", "query": "みんなでお店に行く約束", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "かき氷", "style": "paraphrase"}
+{"id": "RH025", "query": "いちばん後ろの席から見てる約束", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "客席のいちばん後ろ", "style": "paraphrase"}
+{"id": "RH026", "query": "休むって決めた週のこと", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "一週しっかり休む", "style": "paraphrase"}
+{"id": "RH027", "query": "来学期の目標の話", "kinds": ["promise_made", "promise_kept", "promise_broken"], "match": "次の学期の目標", "style": "paraphrase"}
+{"id": "RH028", "query": "ノートに書いた「ひとりじゃない」", "kinds": ["thought_formed", "thought_bloomed"], "match": "ひとりじゃない", "style": "keyword"}
+{"id": "RH029", "query": "誰かがいてくれるって思えた言葉", "kinds": ["thought_formed", "thought_bloomed"], "match": "ひとりじゃない", "style": "paraphrase"}
+{"id": "RH030", "query": "叱られたあとに書いた言葉", "kinds": ["thought_formed", "thought_bloomed"], "match": "叱られた日のこと", "style": "keyword"}
+{"id": "RH031", "query": "自分で選んだって書いてたね", "kinds": ["thought_formed", "thought_bloomed"], "match": "自分で決めた", "style": "paraphrase"}
+{"id": "RH032", "query": "もう一度あの場所に、って言葉", "kinds": ["thought_formed", "thought_bloomed"], "match": "もう一度、あの場所で", "style": "keyword"}
+{"id": "RH033", "query": "休みのない週、しんどかったね", "kinds": ["value_strain"], "match": "", "style": "keyword"}
+{"id": "RH034", "query": "ずっと走りっぱなしの週だったね", "kinds": ["value_strain"], "match": "", "style": "paraphrase"}

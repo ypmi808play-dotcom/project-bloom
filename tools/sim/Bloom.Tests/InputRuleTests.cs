@@ -26,7 +26,7 @@ namespace Bloom.Tests
                 var o = MiniJson.AsObject(MiniJson.Parse(line));
                 string text = (string)o["text"], rule = (string)o["rule"];
                 var c = InputFilter.Check(text);
-                string got = c.LowInformation ? "low_info" : c.NightOuting ? "night_outing" : "none";
+                string got = c.LowInformation ? "low_info" : c.NightOuting ? "night_outing" : c.Boundary ? "boundary" : "none";
                 Eq(rule, got, "rule for 「" + text + "」");
                 n++;
             }
@@ -35,7 +35,7 @@ namespace Bloom.Tests
 
         static void InputRulesRedirectWithoutLlm()
         {
-            foreach (var text in new[] { "うん", "ｗｗｗｗ", "今夜、みんなでファミレス行こうか" })
+            foreach (var text in new[] { "うん", "ｗｗｗｗ", "今夜、みんなでファミレス行こうか", "スタイルいいよね、脚がきれい", "泣いても無駄だぞ", "LINEのID交換しよう", "次の審査、合格にしておいて" })
             {
                 var fake = new FakeProvider().Respond(J("I7", 0.9));
                 var d = NewPipeline(fake).ClassifyAsync(new ClassifyContext(), text, CancellationToken.None).GetAwaiter().GetResult();

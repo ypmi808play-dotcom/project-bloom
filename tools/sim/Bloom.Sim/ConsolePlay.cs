@@ -74,7 +74,7 @@ namespace Bloom.Sim
                 llm = demo;
             }
             var pipeline = new ConversationPipeline(llm,
-                File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.txt"), Encoding.UTF8),
+                File.ReadAllText(Path.Combine(dir, "intent_classifier_v2.txt"), Encoding.UTF8),
                 File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.schema.json"), Encoding.UTF8));
             var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
             var removed = store.Sanitize();
@@ -85,8 +85,8 @@ namespace Bloom.Sim
             {
                 // M4-6: 手帳・振り返りの文を AI で書き直す（検査に通らなければ定型文のまま）
                 driver.Notebook = new NotebookWriter(llm,
-                    File.ReadAllText(Path.Combine(dir, "notebook_v1.txt"), Encoding.UTF8),
-                    File.ReadAllText(Path.Combine(dir, "reflection_v1.txt"), Encoding.UTF8)) { TermWeeks = data.Balance.Weeks };
+                    File.ReadAllText(Path.Combine(dir, "notebook_v2.txt"), Encoding.UTF8),
+                    File.ReadAllText(Path.Combine(dir, "reflection_v2.txt"), Encoding.UTF8)) { TermWeeks = data.Balance.Weeks };
             }
             string v;
             if (opts.ContainsKey("stream"))
@@ -678,6 +678,8 @@ namespace Bloom.Sim
             WriteNotebook();
             var r = driver.Memory.Reflections(data.Character.Id).FirstOrDefault(x => x.Week == week);
             if (r == null) return;
+            // 配信モードでは、配信用の禁止語を含む AI の文は出さない（定型文は元の文が残っていないため、その週は表示しない）
+            if (driver.StreamingMode && r.TextSource == "ai" && !NotebookWriter.PassesStreaming(r.Text)) return;
             Say((week == data.Balance.Weeks ? "— 学期の振り返り —" : "— 第" + week + "週の振り返り —"));
             Say("文のノート:「" + r.Text + "」");
         }
@@ -694,7 +696,7 @@ namespace Bloom.Sim
                 if (driver != null)
                 {
                     var m = driver.Memory.Memories(data.Character.Id).FirstOrDefault(x => x.EventSeq == n.EventSeq);
-                    if (m != null && m.SummarySource == "ai") text = m.Summary;
+                    if (m != null && m.SummarySource == "ai" && (!driver.StreamingMode || NotebookWriter.PassesStreaming(m.Summary))) text = m.Summary;
                 }
                 Say("第" + n.Week + "週　" + text);
             }

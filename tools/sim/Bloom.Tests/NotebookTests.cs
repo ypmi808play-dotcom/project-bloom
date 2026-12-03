@@ -18,6 +18,7 @@ namespace Bloom.Tests
             Run("notebook: AI の手帳の文は検査に通ったものだけ採用、不合格は1回書き直し、なお不合格なら定型文", NotebookSummaries);
             Run("notebook: 振り返りの AI の文は元の記憶にない名前を書けば不採用、学期末は学期全体の依頼になる", NotebookReflections);
             Run("notebook: AI が使えなければ何もしない、依頼数の上限、落ちた記録は繰り返さない、数値は変えない", NotebookLimits);
+            Run("notebook: たとえは1学期2回まで、約束の中身は言い換え不可、配信モードは追加の禁止語（2026-12-03 判断）", NotebookV2Rules);
         }
 
         /// <summary>依頼に応じて文を返す偽の AI。</summary>
@@ -154,6 +155,63 @@ namespace Bloom.Tests
             // 元の記憶は変わらない
             for (int i = 0; i < refl.Count; i++) True(refl[i].SourceMemoryIds.SequenceEqual(after[i].SourceMemoryIds), "sources kept");
             Eq(0, store.Sanitize().Count, "ai reflections pass the load check");
+        }
+
+        static void NotebookV2Rules()
+        {
+            // たとえの上限: 手帳の文がすべて「海」を使う → 2件だけ採用、以降は「使わない」と依頼され、なお使えば定型文
+            var s1 = PlayWithMemory(11);
+            var st1 = StoreFor(s1);
+            string idol = data.Character.Id;
+            var p1 = new ScriptProvider { Reply = (r, n) => r.System == SummaryPromptT ? "海みたいに、静かな気持ちになった。" : null };
+            var rep1 = W(Writer(p1).WriteAsync(st1, idol, CancellationToken.None));
+            int withMetaphor = st1.Memories(idol).Count(m => m.SummarySource == "ai" && m.Summary.Contains("海"));
+            Eq(2, withMetaphor, "metaphor budget");
+            True(rep1.Rejections.Contains("metaphor: over budget"), "over budget rejected");
+            True(p1.Requests.Where(r => r.System == SummaryPromptT).Skip(2).All(r => r.User.Contains("使わない")), "later requests forbid metaphors");
+            True(p1.Requests.Where(r => r.System == SummaryPromptT).Take(2).All(r => r.User.Contains("使うなら1つだけ")), "first requests allow one");
+
+            // 約束: 中身をぼかした文は落ち、そのまま写した文は通る
+            int seed = 11;
+            RunState s2 = null;
+            for (; seed < 60; seed++)
+            {
+                s2 = PlayWithMemory((ulong)seed);
+                if (StoreFor(s2).Memories(idol).Any(m => m.Kind == "promise_made" && m.Importance >= NotebookWriter.MinImportance)) break;
+            }
+            var st2 = StoreFor(s2);
+            var pm = st2.Memories(idol).First(m => m.Kind == "promise_made" && m.Importance >= NotebookWriter.MinImportance);
+            string content = NotebookWriter.PromiseContent(pm);
+            True(content.Length > 0, "promise content from template: " + pm.Summary);
+            var p2 = new ScriptProvider
+            {
+                Reply = (r, n) =>
+                {
+                    if (r.System != SummaryPromptT) return null;
+                    if (!r.User.Contains("「" + content + "」")) return null;   // 約束以外の記憶は失敗させる
+                    return n % 2 == 1 ? "みんなで何かをする約束をした。楽しみだ。" : "「" + content + "」と約束した。少し楽しみだ。";   // 1回目はぼかす、書き直しで写す
+                },
+            };
+            var rep2 = W(Writer(p2).WriteAsync(st2, idol, CancellationToken.None));
+            True(rep2.Rejections.Contains("promise: content changed"), "vague promise rejected: " + string.Join(" / ", rep2.Rejections.Where(x => !x.StartsWith("llm")).Take(3)));
+            var pmAfter = st2.Memories(idol).First(m => m.Id == pm.Id);
+            Eq("ai", pmAfter.SummarySource, "exact promise adopted");
+            True(pmAfter.Summary.Contains(content), "content kept");
+
+            // 配信モード: 配信用の禁止語を含む文は落とす（通常モードなら通る文）
+            var s3 = PlayWithMemory(11);
+            var st3 = StoreFor(s3);
+            var p3 = new ScriptProvider { Reply = (r, n) => r.System == SummaryPromptT ? "好きな歌を、最後まで歌えた。" : null };
+            var w3 = Writer(p3);
+            w3.StreamingMode = true;
+            var rep3 = W(w3.WriteAsync(st3, idol, CancellationToken.None));
+            Eq(0, rep3.SummaryAi, "nothing adopted in streaming");
+            True(rep3.Rejections.Contains("stream: 好き"), "stream word rejected");
+            True(!NotebookWriter.PassesStreaming("好きな歌を、最後まで歌えた。") && NotebookWriter.PassesStreaming("最後まで歌えた。"), "display filter");
+            var s4 = PlayWithMemory(11);
+            var st4 = StoreFor(s4);
+            var rep4 = W(Writer(new ScriptProvider { Reply = (r, n) => r.System == SummaryPromptT ? "好きな歌を、最後まで歌えた。" : null }).WriteAsync(st4, idol, CancellationToken.None));
+            True(rep4.SummaryAi > 0, "same text passes in normal mode");
         }
 
         static void NotebookLimits()

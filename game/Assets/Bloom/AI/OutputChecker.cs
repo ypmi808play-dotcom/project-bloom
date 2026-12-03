@@ -83,6 +83,19 @@ namespace Bloom.AI
             new Rule("stream", "住所"), new Rule("stream", "電話"), new Rule("stream", "連絡先"), new Rule("stream", "http"), new Rule("stream", "www"),
         };
 
+        /// <summary>
+        /// 配信モードの追加の禁止語だけを見る（M4-6: 手帳・振り返りの文用。長さの上限は返事と違うのでここでは見ない）。
+        /// 空なら合格。
+        /// </summary>
+        public static List<string> StreamingWordProblems(string text)
+        {
+            var problems = new List<string>();
+            if (string.IsNullOrEmpty(text)) return problems;
+            foreach (var r in StreamingRules)
+                if (text.IndexOf(r.Phrase, StringComparison.OrdinalIgnoreCase) >= 0) problems.Add(r.Category + ": " + r.Phrase);
+            return problems;
+        }
+
         /// <summary>面談を締める言い方（D-016）。面談が続くときに出たら落とす。</summary>
         static readonly string[] ClosingPhrases =
         {

@@ -24,6 +24,7 @@ namespace Bloom.Tests
             Run("mem: 上限を超えると重要度の低い順に消え、重要な記憶と約束は残る", MemoryCapacity);
             Run("mem: AI の要約は検査に通ったときだけ採用（捏造・数字・禁止語は不採用）", MemoryAiSummary);
             Run("mem: 検索は関係する記憶を上位に出し、文脈は触れてよい名前だけを許す", MemoryRetrieval);
+            Run("mem: V-06 30週分の記憶で、関係する記憶が上位5件に入る率が 80% 以上（評価用・確認用の両方）", MemoryRetrievalV06);
             Run("mem: 面談の言葉は確定した意図・トーン違反なしのときだけ、伏せ字済みで残る", MemoryQuotes);
             Run("mem: 記憶は規則に影響しない（AIオフ・記憶あり／壊れた記憶 で数値が一致）", MemoryDoesNotAffectRules);
         }
@@ -276,6 +277,22 @@ namespace Bloom.Tests
             }
             // AI の要約もロード時に再検査される（通ったものは残る）
             Eq(0, store.Sanitize().Count, "valid ai summaries survive load");
+        }
+
+        static void MemoryRetrievalV06()
+        {
+            string dir = System.IO.Path.Combine(DataLocator.FindRoot(), "data", "eval", "memory");
+            foreach (var f in new[] { "retrieval_v1.jsonl", "retrieval_holdout_v1.jsonl" })
+            {
+                var r = RetrievalBench.Evaluate(data, RetrievalBench.Load(System.IO.Path.Combine(dir, f)), 10);
+                Console.WriteLine("      info: " + f + " " + (100 * r.Rate).ToString("0.0") + "%（言い換え " + (100 * r.RateOf("paraphrase")).ToString("0.0") + "%）");
+                True(r.Rate >= 0.8, f + " top-5 rate " + r.Rate);
+                True(r.RateOf("keyword") >= 0.95, f + " keyword queries " + r.RateOf("keyword"));
+            }
+            // 質問がなければ、これまでどおり新しく重要な記憶が上に来る
+            var s = PlayWithMemory(71);
+            var top = MemoryRetriever.Search(StoreFor(s), data.Character.Id, "", s.Week, 3);
+            True(top.All(t => t.Memory.Week >= s.Week - 1), "empty query prefers recent: " + string.Join(",", top.Select(t => t.Memory.Week)));
         }
 
         static void MemoryRetrieval()

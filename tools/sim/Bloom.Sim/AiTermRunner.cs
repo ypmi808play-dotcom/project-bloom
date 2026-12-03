@@ -80,7 +80,7 @@ namespace Bloom.Sim
                 string dir = Path.Combine(root, "data", "prompts");
                 var timing = new TimingProvider(ollama);
                 var pipeline = new ConversationPipeline(timing,
-                    File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.txt"), Encoding.UTF8),
+                    File.ReadAllText(Path.Combine(dir, "intent_classifier_v2.txt"), Encoding.UTF8),
                     File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.schema.json"), Encoding.UTF8));
 
                 var g = Game.NewRun(data, seed);
@@ -95,8 +95,8 @@ namespace Bloom.Sim
                 bool notebookOn = !opts.ContainsKey("no-notebook");
                 if (notebookOn)
                     drv.Notebook = new NotebookWriter(ollama,
-                        File.ReadAllText(Path.Combine(dir, "notebook_v1.txt"), Encoding.UTF8),
-                        File.ReadAllText(Path.Combine(dir, "reflection_v1.txt"), Encoding.UTF8)) { TermWeeks = data.Balance.Weeks };
+                        File.ReadAllText(Path.Combine(dir, "notebook_v2.txt"), Encoding.UTF8),
+                        File.ReadAllText(Path.Combine(dir, "reflection_v2.txt"), Encoding.UTF8)) { TermWeeks = data.Balance.Weeks };
                 var nb = new NotebookWriteReport();
                 var nbWaits = new List<long>();
                 int nbWeek = g.S.Week;
