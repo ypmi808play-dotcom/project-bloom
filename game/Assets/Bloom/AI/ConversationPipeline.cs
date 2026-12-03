@@ -236,8 +236,9 @@ namespace Bloom.AI
         /// 応答文を作る。④ 出力検査に通らなければ1回だけ再生成し、なお不合格なら fallbackLine（Game が返した定型文）を使う。
         /// 逐次表示（M4-7）は、検査に通った文だけを流すよう呼び出し側で扱う。ここでは完成した文だけを返す。
         /// </summary>
-        public async Task<ReplyResult> GenerateReplyAsync(LlmRequest request, ReplyFacts facts, string fallbackLine, CancellationToken ct)
+        public async Task<ReplyResult> GenerateReplyAsync(LlmRequest request, ReplyFacts facts, string fallbackLine, CancellationToken ct, OutputChecker checkerOverride = null)
         {
+            var checker = checkerOverride ?? this.checker;
             var result = new ReplyResult { Text = fallbackLine ?? "" };
             try
             {

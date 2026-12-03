@@ -20,6 +20,9 @@ dotnet run --project tools/sim/Bloom.Sim -- play --load
 # 自由入力つきで遊ぶ（M4-4/5。分類は開発用のキーワード判定で、実モデルではない。返事は定型文）
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo
 
+# 配信モード（返事の検査を厳しくする）と会話ログ（既定は logs/conversation_logs/、Git管理外）。プレイ中に x で会話データを削除
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --stream --log
+
 # 自動保存先を変える（試験用。既定は saves/autosave.json）
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --save C:/temp/test.json
 

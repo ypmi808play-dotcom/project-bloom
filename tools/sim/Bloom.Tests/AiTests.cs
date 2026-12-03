@@ -20,6 +20,7 @@ namespace Bloom.Tests
             RunAiPipelineTests();
             RunMemoryTests();
             RunDriverTests();
+            RunLogStreamTests();
         }
 
         static void MiniJsonRoundTrip()

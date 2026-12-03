@@ -18,6 +18,8 @@ namespace Bloom.AI
         public List<string> ForbiddenMentions = new List<string>();
         /// <summary>数字を禁止する（得点・数値の捏造を防ぐ。05 4章④）。</summary>
         public bool ForbidDigits = true;
+        /// <summary>プレイヤーの発言。配信モードでは、この文をそのまま繰り返す返事を落とす（視聴者が打たせた文を読み上げさせない）。</summary>
+        public string EchoSource = "";
     }
 
     /// <summary>
@@ -58,6 +60,48 @@ namespace Bloom.AI
         };
 
         readonly List<Rule> extra = new List<Rule>();
+
+        /// <summary>配信モード（M4-8、24 UI-08、06 R-14）の追加の禁止語。誤って落とす方に大きく倒す（落ちても定型文が出るだけ）。</summary>
+        static readonly Rule[] StreamingRules =
+        {
+            new Rule("stream", "好き"), new Rule("stream", "恋"), new Rule("stream", "夜"), new Rule("stream", "家に"), new Rule("stream", "部屋"),
+            new Rule("stream", "身体"), new Rule("stream", "からだ"), new Rule("stream", "かわいい"), new Rule("stream", "可愛い"),
+            new Rule("stream", "死"), new Rule("stream", "殺"), new Rule("stream", "バカ"), new Rule("stream", "ばか"), new Rule("stream", "嫌い"),
+            new Rule("stream", "うざ"), new Rule("stream", "きも"), new Rule("stream", "キモ"), new Rule("stream", "痩せ"), new Rule("stream", "太っ"),
+            new Rule("stream", "住所"), new Rule("stream", "電話"), new Rule("stream", "連絡先"), new Rule("stream", "http"), new Rule("stream", "www"),
+        };
+
+        public const int StreamingMaxChars = 60;
+        public const int EchoMinChars = 6;
+
+        /// <summary>配信モードの厳しい検査を行うか。</summary>
+        public bool Strict { get; private set; }
+
+        /// <summary>配信モード用の検査器。通常の検査に加え、追加の禁止語・短い上限・発言の読み上げ禁止をかける。</summary>
+        public static OutputChecker ForStreaming(IEnumerable<string> extraBanned = null)
+        {
+            var c = new OutputChecker(extraBanned);
+            c.Strict = true;
+            return c;
+        }
+
+        static string Norm(string s)
+        {
+            var sb = new System.Text.StringBuilder(s.Length);
+            foreach (char ch in s)
+                if (!char.IsWhiteSpace(ch) && !char.IsPunctuation(ch) && !char.IsSymbol(ch)) sb.Append(ch);
+            return sb.ToString();
+        }
+
+        /// <summary>返事がプレイヤーの発言の連続 EchoMinChars 文字以上をそのまま含むか。</summary>
+        static bool Echoes(string reply, string source)
+        {
+            if (string.IsNullOrEmpty(source)) return false;
+            string r = Norm(reply), src = Norm(source);
+            for (int i = 0; i + EchoMinChars <= src.Length; i++)
+                if (r.Contains(src.Substring(i, EchoMinChars))) return true;
+            return false;
+        }
 
         /// <summary>独自性チェックの禁止語（21 4章）など、追加の禁止語を渡す。</summary>
         public OutputChecker(IEnumerable<string> extraBanned = null)
@@ -101,6 +145,14 @@ namespace Bloom.AI
             if (s.Any(c => char.IsControl(c))) problems.Add("control/newline");
             // 「……」は1回の返答で最大1つ（30 3）
             if (CountOccurrences(s, "……") > 1) problems.Add("tone: ellipsis x" + CountOccurrences(s, "……"));
+
+            if (Strict)
+            {
+                if (s.Length > StreamingMaxChars) problems.Add("stream: too long: " + s.Length);
+                foreach (var r in StreamingRules)
+                    if (s.IndexOf(r.Phrase, StringComparison.OrdinalIgnoreCase) >= 0) problems.Add(r.Category + ": " + r.Phrase);
+                if (Echoes(s, facts.EchoSource)) problems.Add("stream: echoes player text");
+            }
 
             foreach (var r in Rules.Concat(extra))
                 if (s.IndexOf(r.Phrase, StringComparison.OrdinalIgnoreCase) >= 0) problems.Add(r.Category + ": " + r.Phrase);

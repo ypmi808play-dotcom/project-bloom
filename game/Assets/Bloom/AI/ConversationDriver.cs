@@ -33,6 +33,8 @@ namespace Bloom.AI
         /// <summary>ひとことの結果（本番直前のみ）。</summary>
         public CheerBonus Cheer;
         public IntentDecision Decision;
+        /// <summary>返事が検査に落ちた理由（会話ログ用）。</summary>
+        public List<string> ReplyProblems = new List<string>();
     }
 
     /// <summary>
@@ -69,6 +71,47 @@ namespace Bloom.AI
         }
 
         public bool AiAvailable { get { return pipeline.AiAvailable; } }
+
+        /// <summary>配信モード（24 UI-08）。返事の検査を厳しくし、プレイヤーの言葉を返事の依頼に入れない。</summary>
+        public bool StreamingMode { get; set; }
+
+        /// <summary>会話ログ（M4-8）。既定は記録しない。</summary>
+        public IConversationLog Log { get; set; } = new NullConversationLog();
+
+        readonly OutputChecker streamingChecker = OutputChecker.ForStreaming();
+
+        /// <summary>
+        /// 会話データの削除（設定の「会話ログを削除する」）: ログのファイルと、記憶に添えたプレイヤーの言葉を消す。
+        /// 記憶そのもの（出来事の要約）はゲームの一部なので残す。セーブには次の自動保存で反映される。
+        /// </summary>
+        public bool DeleteConversationData(out int quotesRemoved)
+        {
+            quotesRemoved = memory.RemoveAllQuotes(MemoryRules.IdolIdOf(game.S));
+            return Log == null || Log.DeleteAll();
+        }
+
+        TurnOutcome Logged(string kind, string playerText, TurnOutcome o)
+        {
+            if (Log == null || !Log.Enabled || o == null) return o;
+            var input = InputFilter.Check(playerText);
+            var d = o.Decision;
+            var e = new ConversationLogEntry
+            {
+                Week = game.S.Week,
+                Kind = kind,
+                Mode = !AiAvailable ? "off" : StreamingMode ? "streaming" : "on",
+                PlayerText = input.Ok ? input.Text : "",
+                Decision = o.Kind.ToString() + (d != null && d.Reason.Length > 0 ? " (" + d.Reason + ")" : ""),
+                Intent = o.Intent.ToString(),
+                Confidence = d == null ? 0 : d.Confidence,
+                Tone = d == null ? "" : d.Tone.ToString(),
+                Reply = o.Reply ?? "",
+                ReplyFromAi = o.ReplyFromAi,
+                Problems = new List<string>(o.ReplyProblems ?? new List<string>()),
+            };
+            Log.Append(e);
+            return o;
+        }
         public bool HasPendingClarify { get { return pendingDecision != null; } }
         public RunMemoryStore Memory { get { return memory; } }
 
@@ -77,6 +120,11 @@ namespace Bloom.AI
         // ------------------------------------------------------------ 週末ノート
 
         public async Task<TurnOutcome> SubmitWeekendTextAsync(string text, CancellationToken ct)
+        {
+            return Logged("weekend", text, await SubmitWeekendTextCore(text, ct).ConfigureAwait(false));
+        }
+
+        async Task<TurnOutcome> SubmitWeekendTextCore(string text, CancellationToken ct)
         {
             RequireWeekend();
             ClearPending();
@@ -101,6 +149,13 @@ namespace Bloom.AI
         public async Task<TurnOutcome> SubmitWeekendChoiceAsync(int choiceIndex, CancellationToken ct)
         {
             RequireWeekend();
+            var choice = game.S.Conversation.Choices.ElementAtOrDefault(choiceIndex);
+            return Logged("weekend", choice == null ? "" : choice.Text, await SubmitWeekendChoiceCore(choiceIndex, ct).ConfigureAwait(false));
+        }
+
+        async Task<TurnOutcome> SubmitWeekendChoiceCore(int choiceIndex, CancellationToken ct)
+        {
+            RequireWeekend();
             ClearPending();
             var conv = game.S.Conversation;
             if (choiceIndex < 0 || choiceIndex >= conv.Choices.Count) throw new ArgumentOutOfRangeException("choiceIndex");
@@ -111,6 +166,12 @@ namespace Bloom.AI
 
         /// <summary>確認UIの答え。index が候補の範囲外なら「選択肢で答える」を選んだものとして何も適用しない。</summary>
         public async Task<TurnOutcome> ResolveClarifyAsync(int candidateIndex, CancellationToken ct)
+        {
+            string text = pendingText; bool cheer = pendingIsCheer;
+            return Logged(cheer ? "cheer" : "weekend", text, await ResolveClarifyCore(candidateIndex, ct).ConfigureAwait(false));
+        }
+
+        async Task<TurnOutcome> ResolveClarifyCore(int candidateIndex, CancellationToken ct)
         {
             if (pendingDecision == null) throw new InvalidOperationException("no pending clarification");
             var d = pendingDecision; string text = pendingText; bool cheer = pendingIsCheer;
@@ -148,12 +209,14 @@ namespace Bloom.AI
 
             string policy = ReplyPolicy(s.Idol.Trust - trust0, (int)s.Idol.Mood - (int)mood0, s.Phase == Phase.PromiseConfirm, conv.Finished);
             var mctx = MemoryRetriever.BuildContext(s, data, memory, (playerText ?? "") + " " + Names.Of(topic),
-                new[] { idolLine, Names.Of(topic) });
+                new[] { idolLine, Names.Of(topic) }, includeQuotes: !StreamingMode);
+            mctx.Facts.EchoSource = playerText ?? "";
             if (s.Phase == Phase.PromiseConfirm) mctx.Facts.PromiseInPlay = true;
             var req = BuildReplyRequest("週末ノート（面談）", Names.Of(topic), idolLine, playerText, policy, mctx);
-            var reply = await pipeline.GenerateReplyAsync(req, mctx.Facts, canned, ct).ConfigureAwait(false);
+            var reply = await pipeline.GenerateReplyAsync(req, mctx.Facts, canned, ct, StreamingMode ? streamingChecker : null).ConfigureAwait(false);
             outcome.Reply = reply.Text;
             outcome.ReplyFromAi = reply.FromAi;
+            outcome.ReplyProblems = reply.Problems;
             Remember(outcome.Reply);
             return outcome;
         }
@@ -198,6 +261,11 @@ namespace Bloom.AI
 
         public async Task<TurnOutcome> SubmitCheerTextAsync(string text, CancellationToken ct)
         {
+            return Logged("cheer", text, await SubmitCheerTextCore(text, ct).ConfigureAwait(false));
+        }
+
+        async Task<TurnOutcome> SubmitCheerTextCore(string text, CancellationToken ct)
+        {
             if (game.S.Phase != Phase.Cheer) throw new InvalidOperationException("phase is " + game.S.Phase + ", expected Cheer");
             ClearPending();
             var d = await pipeline.ClassifyAsync(ClassifyContext.ForCheer(Content.CheerOpener), text, ct).ConfigureAwait(false);
@@ -226,14 +294,16 @@ namespace Bloom.AI
             string policy = bonus.TensionDelta < 0 ? "肩の力が少し抜けた。短く、前向きに返して本番へ向かう"
                 : bonus.TensionDelta > 0 ? "かえって緊張した。言葉少なに、でも丁寧に返して本番へ向かう"
                 : "落ち着いて、短く返して本番へ向かう";
-            var mctx = MemoryRetriever.BuildContext(game.S, data, memory, playerText ?? "", new[] { Content.CheerOpener }, 3);
+            var mctx = MemoryRetriever.BuildContext(game.S, data, memory, playerText ?? "", new[] { Content.CheerOpener }, 3, includeQuotes: !StreamingMode);
+            mctx.Facts.EchoSource = playerText ?? "";
             var req = BuildReplyRequest("本番直前のひとこと", "", Content.CheerOpener, playerText, policy, mctx);
             req.MaxTokens = 80;
             mctx.Facts.MaxChars = 40;
             mctx.Facts.MaxSentences = 2;
-            var reply = await pipeline.GenerateReplyAsync(req, mctx.Facts, CheerFallbackLine, ct).ConfigureAwait(false);
+            var reply = await pipeline.GenerateReplyAsync(req, mctx.Facts, CheerFallbackLine, ct, StreamingMode ? streamingChecker : null).ConfigureAwait(false);
             outcome.Reply = reply.Text;
             outcome.ReplyFromAi = reply.FromAi;
+            outcome.ReplyProblems = reply.Problems;
             return outcome;
         }
 

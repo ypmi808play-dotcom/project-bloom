@@ -32,7 +32,7 @@ namespace Bloom.Sim
             savePath = Path.Combine(root, "saves", "autosave.json");
         }
 
-        void SetupAi(string mode)
+        void SetupAi(string mode, Dictionary<string, string> opts)
         {
             driver = null;
             if (mode != "demo") return;
@@ -45,6 +45,18 @@ namespace Bloom.Sim
             if (removed.Count > 0) Say("（記憶の検査で " + removed.Count + " 件を取り除き、出来事から作り直しました）");
             driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v1.txt"), Encoding.UTF8));
             driver.SyncMemory();
+            string v;
+            if (opts.ContainsKey("stream"))
+            {
+                driver.StreamingMode = true;
+                Say("（配信モード: 返事の検査を厳しくし、あなたの言葉を返事の依頼に入れません）");
+            }
+            if (opts.TryGetValue("log", out v))
+            {
+                var log = new JsonlConversationLog(v == "1" ? Path.Combine(root, "logs") : v);
+                driver.Log = log;
+                Say("（会話ログ: " + log.Directory + " に保存します。x で削除できます）");
+            }
         }
 
         public int Run(Dictionary<string, string> opts)
@@ -66,7 +78,7 @@ namespace Bloom.Sim
             }
 
             string aiMode;
-            SetupAi(opts.TryGetValue("ai", out aiMode) ? aiMode : "off");
+            SetupAi(opts.TryGetValue("ai", out aiMode) ? aiMode : "off", opts);
 
             Phase last = (Phase)(-1);
             while (g.S.Phase != Phase.Finished)
@@ -477,6 +489,19 @@ namespace Bloom.Sim
             return true;
         }
 
+        /// <summary>設定の「会話ログを削除する」（24 UI-08）。</summary>
+        void DeleteConversationData()
+        {
+            Say("会話ログと、記憶に残したあなたの言葉を削除します。出来事の記憶は残ります。よろしいですか？（y で削除）");
+            Console.Write("> ");
+            string a = Console.ReadLine();
+            if (a == null || a.Trim() != "y") { Say("削除しませんでした。"); return; }
+            int quotes;
+            bool ok = driver.DeleteConversationData(out quotes);
+            SaveIo.Save(savePath, g.S);   // 言葉を消した状態をすぐセーブに反映する
+            Say(ok ? "削除しました（記憶の言葉 " + quotes + " 件）。" : "一部のファイルを削除できませんでした。");
+        }
+
         /// <summary>確認UI（22 9.3-3）。null なら中断。</summary>
         TurnOutcome Clarify(TurnOutcome o)
         {
@@ -556,6 +581,7 @@ namespace Bloom.Sim
         {
             if (input == "n") { ShowNotebook(); return true; }
             if (input == "s") { ShowStatus(); return true; }
+            if (input == "x" && driver != null) { DeleteConversationData(); return true; }
             return false;
         }
 
