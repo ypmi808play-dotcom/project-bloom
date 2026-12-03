@@ -9,7 +9,7 @@ namespace Bloom.Sim
 {
     /// <summary>
     /// 使い方:
-    ///   Bloom.Sim play [--seed N] [--load path]   コンソールで1学期を遊ぶ（AIオフ）
+    ///   Bloom.Sim play [--seed N] [--load path] [--ai off|demo]   コンソールで1学期を遊ぶ（demo: 自由入力を開発用の簡易分類で試す）
     ///   Bloom.Sim sim [--runs N] [--policy all|random|greedy|greedynoflow] [--seed N] [--out path]
     ///   Bloom.Sim auto [--seed N]                 貪欲方策で1ランを自動プレイし、ログと手帳を表示
     /// </summary>

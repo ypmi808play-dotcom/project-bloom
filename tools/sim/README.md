@@ -17,6 +17,12 @@ dotnet run --project tools/sim/Bloom.Tests
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42
 dotnet run --project tools/sim/Bloom.Sim -- play --load
 
+# 自由入力つきで遊ぶ（M4-4/5。分類は開発用のキーワード判定で、実モデルではない。返事は定型文）
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo
+
+# 自動保存先を変える（試験用。既定は saves/autosave.json）
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --save C:/temp/test.json
+
 # バランスシミュレーション（全方策）
 dotnet run --project tools/sim/Bloom.Sim -- sim --runs 2000 --out docs/phase1/41_BALANCE_SIM_v1.md
 

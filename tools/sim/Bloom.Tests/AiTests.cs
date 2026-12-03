@@ -19,6 +19,7 @@ namespace Bloom.Tests
             Run("ai: 依存の向きは AI→Core のみ", DependencyDirection);
             RunAiPipelineTests();
             RunMemoryTests();
+            RunDriverTests();
         }
 
         static void MiniJsonRoundTrip()

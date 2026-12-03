@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Bloom.Core/Bloom.Core.csproj" />
+    <ProjectReference Include="../Bloom.AI/Bloom.AI.csproj" />
   </ItemGroup>
 </Project>

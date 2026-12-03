@@ -187,10 +187,11 @@ M5                                                      ████████
 | M4-1 プロバイダー抽象化 | `ILlmProvider`、AIオフ、テスト用 Fake、依存のない JSON 読み書きを実装。**Ollama 実装は M4-0 の結果待ち** | `game/Assets/Bloom/AI/` |
 | M4-2 検証・制御層 | 実装済み（入力フィルタ → 分類の再試行1回 → スキーマ検証 → トーン → 信頼度 → 約束の照合 → 応答の出力検査と再生成1回 → 定型文） | `ConversationPipeline.cs`、`Classification.cs`、`InputFilter.cs`、`OutputChecker.cs` |
 | M4-3 記憶 | **系統A 完了（B 待ち）**。イベントから記憶・振り返りを規則で作成、セーブ内 JSON で保存、キャラクターごとの分離、上限 120 件、ロード時の検査、AI の要約は検査に通ったときだけ採用、検索（新近性＋重要度＋キーワード）。埋め込み検索・V-06 は系統B | `game/Assets/Bloom/AI/Memory/`、`Core/MemoryData.cs` |
-| M4-9 検証層のテスト | 計 21件（AI 層 12件＋記憶 9件）。壊れた・範囲外の出力、トーン違反、確認UI、入力フィルタ、出力検査、**数値の独立性**、依存の向き、記憶の保存・分離・改ざん拒否・上限・規則への非影響 | `tools/sim/Bloom.Tests/AiTests.cs`、`AiPipelineTests.cs`、`MemoryTests.cs` |
+| M4-4/5 自由入力（週末ノート・ひとこと） | **系統A 完了（B 待ち）**。自由入力 → 検証・制御層 → 規則 → 記憶 → 返事（検査つき）を画面に依存しない進行役にまとめ、コンソール版に組み込み（`play --ai demo`。分類は開発用のキーワード判定、返事は定型文）。実モデルでの体感・口調の確認は系統B | `game/Assets/Bloom/AI/ConversationDriver.cs`、`data/prompts/reply_v1.txt`、`tools/sim/Bloom.Sim/DemoProvider.cs` |
+| M4-9 検証層のテスト | 計 28件（AI 層 12件＋記憶 9件＋自由入力 7件）（AI 層 12件＋記憶 9件）。壊れた・範囲外の出力、トーン違反、確認UI、入力フィルタ、出力検査、**数値の独立性**、依存の向き、記憶の保存・分離・改ざん拒否・上限・規則への非影響 | `tools/sim/Bloom.Tests/AiTests.cs`、`AiPipelineTests.cs`、`MemoryTests.cs` |
 
 - `Bloom.AI` は `Bloom.Core` だけを参照する（asmdef・csproj とテストで確認）。AI はゲーム状態に触れず、意図ラベルを返すだけ。数値は `Game.AnswerWithIntent` から規則表で変わる。
-- 自己テストは計 36件（M3 の 15件はそのまま通る）。
+- 自己テストは計 43件（M3 の 15件はそのまま通る）。
 - **系統A／B（2026-12-03、D-012）:** 実モデルなしで進める開発（A）と、実モデルの起動・計測が必要な開発（B）に分けた。B は M1 実測（V-02/03/04）、Ollama 実接続、実モデルでの会話品質の確認、ローカルLLMへの高負荷な委譲。B が必要な完了判定は、A だけで完了扱いにしない。順序と手戻りの危険は [50 6章](50_M4_PLAN.md)。
 
 ### M5 MVP統合・プレイテスト（第17〜22週）→ Gate 5

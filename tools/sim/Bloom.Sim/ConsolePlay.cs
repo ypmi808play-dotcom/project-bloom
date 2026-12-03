@@ -3,29 +3,54 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
+using Bloom.AI;
+using Bloom.AI.Memory;
 using Bloom.Core;
 
 namespace Bloom.Sim
 {
     /// <summary>
-    /// コンソール版（AIオフ）。Unity の画面ができるまでの、ルール確認用の遊べる原型。
+    /// コンソール版。Unity の画面ができるまでの、ルール確認用の遊べる原型。
     /// 各フェーズの開始時に saves/autosave.json へ自動保存する（中断再開、M3-6）。
+    /// --ai demo で週末ノートと本番直前のひとことに自由入力が出る（M4-4/5。分類は開発用のキーワード判定、返事は定型文）。
+    /// 実モデル（Ollama）の接続は系統B（50 6章）で追加する。
     /// </summary>
     public sealed class ConsolePlay
     {
         readonly GameData data;
-        readonly string savePath;
+        string savePath;
+        readonly string root;
         Game g;
+        ConversationDriver driver;   // null = AIオフ
+        string lastReply;            // 自由入力・AI の返事（Game の定型文の代わりに表示する）
 
         public ConsolePlay(GameData data, string root)
         {
             this.data = data;
+            this.root = root;
             savePath = Path.Combine(root, "saves", "autosave.json");
+        }
+
+        void SetupAi(string mode)
+        {
+            driver = null;
+            if (mode != "demo") return;
+            string dir = Path.Combine(root, "data", "prompts");
+            var pipeline = new ConversationPipeline(new DemoProvider(),
+                File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.txt"), Encoding.UTF8),
+                File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.schema.json"), Encoding.UTF8));
+            var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
+            var removed = store.Sanitize();
+            if (removed.Count > 0) Say("（記憶の検査で " + removed.Count + " 件を取り除き、出来事から作り直しました）");
+            driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v1.txt"), Encoding.UTF8));
+            driver.SyncMemory();
         }
 
         public int Run(Dictionary<string, string> opts)
         {
             string v;
+            if (opts.TryGetValue("save", out v) && v != "1") savePath = v;   // 自動保存先を変える（試験用）
             if (opts.TryGetValue("load", out v))
             {
                 g = new Game(data, SaveIo.Load(v == "1" ? savePath : v));
@@ -35,10 +60,13 @@ namespace Bloom.Sim
             {
                 ulong seed = opts.TryGetValue("seed", out v) ? ulong.Parse(v, CultureInfo.InvariantCulture) : (ulong)DateTime.Now.Ticks;
                 g = Game.NewRun(data, seed);
-                Say("『ブルームノート』（仮） — コンソール版・AIオフ");
+                Say("『ブルームノート』（仮） — コンソール版・" + (opts.TryGetValue("ai", out v) && v == "demo" ? "自由入力（開発用の簡易分類）" : "AIオフ"));
                 Say("担当: " + data.Character.Name + "　シード: " + seed);
                 Say("どの画面でも q で中断（自動保存済み）、n で手帳、s で状態を表示します。");
             }
+
+            string aiMode;
+            SetupAi(opts.TryGetValue("ai", out aiMode) ? aiMode : "off");
 
             Phase last = (Phase)(-1);
             while (g.S.Phase != Phase.Finished)
@@ -202,9 +230,37 @@ namespace Bloom.Sim
             var ch = g.CheerChoices();
             var labels = new List<string>();
             foreach (var c in ch) labels.Add(c.Text);
+            bool free = driver != null && driver.AiAvailable;
+            if (free) labels.Add("（自分の言葉で声をかける）");
             int k = Ask(labels.ToArray());
             if (k < 0) return false;
-            var bonus = g.Cheer(ch[k].Intent);
+            if (free && k == ch.Count)
+            {
+                string text = ReadFree();
+                if (text == null) return false;
+                if (text.Length == 0) return true;   // 何も書かなければ、もう一度この画面
+                var o = Await(driver.SubmitCheerTextAsync(text, CancellationToken.None));
+                if (o.Kind == TurnKind.NeedsClarify) o = Clarify(o);
+                if (o == null) return false;
+                if (o.Kind == TurnKind.UseChoices)
+                {
+                    Say("（うまく受け取れませんでした。選択肢から選んでください）");
+                    int k2 = Ask(labels.GetRange(0, ch.Count).ToArray());
+                    if (k2 < 0) return false;
+                    ShowCheerBonus(g.Cheer(ch[k2].Intent));
+                    return true;
+                }
+                if (o.PersonalInfoMasked) Say("（個人情報らしき部分は伏せて扱いました。ノートには書かないでね）");
+                Say("文:「" + o.Reply + "」");
+                ShowCheerBonus(o.Cheer);
+                return true;
+            }
+            ShowCheerBonus(g.Cheer(ch[k].Intent));
+            return true;
+        }
+
+        void ShowCheerBonus(CheerBonus bonus)
+        {
             var fx = new List<string>();
             if (bonus.TensionDelta != 0) fx.Add("緊張 " + Signed(bonus.TensionDelta));
             if (bonus.HeatDelta != 0) fx.Add("熱量 +" + bonus.HeatDelta.ToString("0.00", CultureInfo.InvariantCulture));
@@ -212,7 +268,6 @@ namespace Bloom.Sim
             if (bonus.FirstCardMult) fx.Add("最初のメニュー x1.5");
             if (bonus.MoodDelta != 0) fx.Add("心模様 " + Signed(bonus.MoodDelta));
             Say(fx.Count > 0 ? "（" + string.Join("、", fx) + "）" : "（特に変化はなかった）");
-            return true;
         }
 
         bool BattleScreen()
@@ -357,7 +412,8 @@ namespace Bloom.Sim
             var conv = s.Conversation;
             if (conv.Finished)
             {
-                Say("文:「" + conv.LastResponse + "」");
+                Say("文:「" + (lastReply ?? conv.LastResponse) + "」");
+                lastReply = null;
                 Say("（面談の結果: 信頼 " + Signed(conv.TrustDelta) + "、心模様 " + Signed(conv.MoodDelta) + "、度胸 " + Signed(conv.ComposureDelta) + "、共鳴 " + Signed(conv.ResonanceDelta) + "）");
                 foreach (var e in s.Events) if (e.Week == s.Week && e.Kind == "thought_formed") Say("文はノートの端に書いた。「" + e.Get("name") + "」（第" + e.Get("bloom") + "週に開花）");
                 if (!Pause()) return false;
@@ -372,26 +428,85 @@ namespace Bloom.Sim
                     if (e.Week == s.Week && (e.Kind == "promise_kept" || e.Kind == "promise_broken"))
                         Say((e.Kind == "promise_kept" ? "約束を守った: " : "約束を守れなかった: ") + e.Get("text"));
             }
-            Say("文:「" + conv.IdolLine + "」");
+            Say("文:「" + (driver != null ? driver.CurrentIdolLine() : conv.IdolLine) + "」");
             var labels = new List<string>();
             foreach (var c in conv.Choices) labels.Add(c.Text);
+            bool free = driver != null && driver.AiAvailable;
+            if (free) labels.Add("（自分の言葉で書く）");
             Say("（往復 " + (conv.Exchange + 1) + "/" + conv.MaxExchanges + "）");
             int k = Ask(labels.ToArray());
             if (k < 0) return false;
-            g.Answer(k);
+            if (driver == null) { g.Answer(k); return true; }
+
+            TurnOutcome o;
+            if (free && k == conv.Choices.Count)
+            {
+                string text = ReadFree();
+                if (text == null) return false;
+                if (text.Length == 0) return true;
+                o = Await(driver.SubmitWeekendTextAsync(text, CancellationToken.None));
+                if (o.Kind == TurnKind.NeedsClarify) o = Clarify(o);
+                if (o == null) return false;
+                if (o.Kind == TurnKind.UseChoices)
+                {
+                    Say("（うまく受け取れませんでした。選択肢から選んでください）");
+                    int k2 = Ask(labels.GetRange(0, conv.Choices.Count).ToArray());
+                    if (k2 < 0) return false;
+                    o = Await(driver.SubmitWeekendChoiceAsync(k2, CancellationToken.None));
+                }
+            }
+            else o = Await(driver.SubmitWeekendChoiceAsync(k, CancellationToken.None));
+
+            if (o.PersonalInfoMasked) Say("（個人情報らしき部分は伏せて扱いました。ノートには書かないでね）");
+            lastReply = o.Reply;
+            // 面談が続くときは、次の画面が「アイドルの直前の発言」として返事を出す（driver.CurrentIdolLine）
+            if (!g.S.Conversation.Finished && g.S.Phase == Phase.Weekend) lastReply = null;
             return true;
         }
 
         bool PromiseConfirm()
         {
             var conv = g.S.Conversation;
-            Say("文:「" + conv.LastResponse + "」");
+            Say("文:「" + (lastReply ?? conv.LastResponse) + "」");
+            lastReply = null;
             Say("この約束を手帳に書きますか？「" + Names.Of(conv.PendingPromise) + "」");
             int c = Ask(new[] { "書く", "やめる" });
             if (c < 0) return false;
             g.ConfirmPromise(c == 0);
+            if (driver != null) driver.SyncMemory();
             return true;
         }
+
+        /// <summary>確認UI（22 9.3-3）。null なら中断。</summary>
+        TurnOutcome Clarify(TurnOutcome o)
+        {
+            var labels = new List<string>();
+            foreach (var i in o.Candidates) labels.Add("「" + ConversationPipeline.ClarifyPhrase(i) + "」ということ");
+            labels.Add("選択肢で答える");
+            Say("文:「……えっと。それは、どういう意味ですか？」");
+            int k = Ask(labels.ToArray());
+            if (k < 0) return null;
+            return Await(driver.ResolveClarifyAsync(k, CancellationToken.None));
+        }
+
+        /// <summary>自由入力（120文字まで。UI で超過を入力させない、22 9.1）。空なら戻る、null なら中断。</summary>
+        string ReadFree()
+        {
+            Say("自分の言葉で書いてください（" + InputFilter.MaxChars + "文字まで。空のまま Enter で戻る）");
+            while (true)
+            {
+                Console.Write("> ");
+                string t = Console.ReadLine();
+                if (t == null) return null;
+                t = t.Trim();
+                if (t == "q") return null;
+                if (t.Length > InputFilter.MaxChars) { Say(InputFilter.MaxChars + "文字以内にしてください（いま " + t.Length + " 文字）。"); continue; }
+                return t;
+            }
+        }
+
+
+        static T Await<T>(System.Threading.Tasks.Task<T> t) { return t.GetAwaiter().GetResult(); }
 
         bool TermEnd()
         {
