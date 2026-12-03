@@ -249,6 +249,7 @@ namespace Bloom.AI
             var mctx = MemoryRetriever.BuildContext(s, data, memory, (playerText ?? "") + " " + Names.Of(topic),
                 new[] { idolLine, Names.Of(topic) }, includeQuotes: !StreamingMode);
             mctx.Facts.EchoSource = playerText ?? "";
+            mctx.Facts.ForbidClosing = !conv.Finished;   // D-016: 面談が続くなら締めの言葉を書かせない
             if (s.Phase == Phase.PromiseConfirm) mctx.Facts.PromiseInPlay = true;
             var req = BuildReplyRequest("週末ノート（面談）", Names.Of(topic), idolLine, playerText, policy, mctx);
             SetStage(TurnStage.Replying);

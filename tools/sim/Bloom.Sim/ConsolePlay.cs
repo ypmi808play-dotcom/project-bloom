@@ -78,7 +78,7 @@ namespace Bloom.Sim
             var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
             var removed = store.Sanitize();
             if (removed.Count > 0) Say("（記憶の検査で " + removed.Count + " 件を取り除き、出来事から作り直しました）");
-            driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v2.txt"), Encoding.UTF8));
+            driver = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v3.txt"), Encoding.UTF8));
             driver.SyncMemory();
             string v;
             if (opts.ContainsKey("stream"))

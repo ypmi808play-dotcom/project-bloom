@@ -21,6 +21,7 @@ namespace Bloom.Tests
             Run("ollama: エラー・途中切れ・時間切れは失敗で返し、続けば自動で AI オフ", OllamaFailures);
             Run("ollama: 接続が切れたら次のターンから選択肢になり、数値は変えない", OllamaDropToChoices);
             Run("reply: 実モデルの改行は検査の前に整える（句点を補い、かぎかっこを外す）", ReplyNormalize);
+            Run("reply: 距離感の近い表現と、面談の途中の締めの言葉を落とす（D-016）", ReplyClosenessAndClosing);
         }
 
         sealed class FakeHttp : HttpMessageHandler
@@ -146,6 +147,43 @@ namespace Bloom.Tests
                     Eq("cancelled", W(o2.CompleteJsonAsync(new LlmRequest { TimeoutMs = 3000 }, cts.Token)).Error, "cancelled");
             }
             True(o2.IsAvailable, "cancels do not switch AI off");
+
+            // 一時的な停止からの自動復帰（2026-12-03 追記）: RetryAfterMs たてば1回だけ試し、失敗すればまた止まる
+            long now = 0;
+            mode = 0;
+            var o3 = new OllamaProvider(null, null, http) { Clock = () => now, RetryAfterMs = 30000 };
+            W(o3.ConnectAsync(CancellationToken.None));
+            for (int i = 0; i < 3; i++) W(o3.CompleteJsonAsync(new LlmRequest { TimeoutMs = 200 }, CancellationToken.None));
+            True(!o3.IsAvailable, "off after 3 failures");
+            now = 29999;
+            True(!o3.IsAvailable, "still off before cooldown");
+            now = 30000;
+            True(o3.IsAvailable, "retry allowed after cooldown");
+            True(!W(o3.CompleteJsonAsync(new LlmRequest { TimeoutMs = 200 }, CancellationToken.None)).Ok, "probe fails");
+            True(!o3.IsAvailable, "one failed probe switches AI off again");
+            now = 60000;
+            True(o3.IsAvailable, "retry again after another cooldown");
+
+            // 一度もつながっていなければ自動では戻らない（Ollama が無い環境で毎回待たせない）
+            var never = new OllamaProvider(null, null, new FakeHttp { OnSend = (r, b, ct) => { throw new HttpRequestException("refused"); } }) { Clock = () => now };
+            W(never.ConnectAsync(CancellationToken.None));
+            now += 100000;
+            True(!never.IsAvailable, "never connected stays off");
+
+            // 回復した後の成功で失敗の回数は 0 に戻る
+            int fail = 3;
+            var flaky = Server((p, b, ct) => Task.FromResult(fail-- > 0 ? Ok("{\"error\":\"busy\"}\n") : Ok(Ndjson("x"))));
+            long t = 0;
+            var o5 = new OllamaProvider(null, null, flaky) { Clock = () => t };
+            W(o5.ConnectAsync(CancellationToken.None));
+            for (int i = 0; i < 3; i++) W(o5.CompleteJsonAsync(new LlmRequest(), CancellationToken.None));
+            True(!o5.IsAvailable, "off");
+            t = 30000;
+            True(W(o5.CompleteJsonAsync(new LlmRequest(), CancellationToken.None)).Ok, "recovered call ok");
+            fail = 2;
+            W(o5.CompleteJsonAsync(new LlmRequest(), CancellationToken.None));
+            W(o5.CompleteJsonAsync(new LlmRequest(), CancellationToken.None));
+            True(o5.IsAvailable, "two failures after a success do not switch AI off");
         }
 
         static void ReplyNormalize()
@@ -156,6 +194,28 @@ namespace Bloom.Tests
             Eq("", OutputChecker.NormalizeReply(null), "null");
             // 整えたあとも検査は効く（3文を超えれば落ちる）
             True(new OutputChecker().Check(OutputChecker.NormalizeReply("はい。\nそうです。\nわかりました。\nまた明日。"), new ReplyFacts()).Count > 0, "still too many sentences");
+        }
+
+        static void ReplyClosenessAndClosing()
+        {
+            var c = new OutputChecker();
+            var facts = new ReplyFacts();
+            // 実モデルの出力から（2026-12-03 の1学期通し）
+            True(c.Check("……はい。プロデューサーと一緒だと、どんな景色も綺麗に見えます。", facts).Exists(p => p.StartsWith("closeness")), "closeness rejected");
+            True(c.Check("……プロデューサーがそばにいてくれると、安心します。", facts).Exists(p => p.StartsWith("closeness")), "closeness rejected 2");
+            Eq(0, c.Check("……ありがとうございます。プロデューサーのお言葉、大切に受け止めます。", facts).Count, "gratitude is fine");
+            // 締めの言葉: 面談が続くときだけ落とす
+            string closing = "……はい。今日はここまで、ノートを閉じます。";
+            Eq(0, c.Check(closing, new ReplyFacts { ForbidClosing = false }).Count, "closing allowed at the end");
+            True(c.Check(closing, new ReplyFacts { ForbidClosing = true }).Exists(p => p.StartsWith("closing")), "closing rejected mid-talk");
+
+            // 進行役: 面談の1往復目（続く）で締めの返事 → 再生成の文を使う
+            var g = ToFirstWeekend(402);
+            True(g.S.Conversation.Exchange == 0 && g.S.Conversation.MaxExchanges > 1, "first exchange of a longer talk");
+            var drv = NewDriver(g, new FakeProvider().Respond(J("I2", 0.9)).Respond("……はい。今日はここまでにしますね。").Respond("……はい。書いておきます。"));
+            var o = W(drv.SubmitWeekendTextAsync("悔しかったね", CancellationToken.None));
+            Eq("……はい。書いておきます。", o.Reply, "regenerated reply used");
+            True(o.ReplyProblems.Exists(p => p.StartsWith("closing")), "closing recorded");
         }
 
         static void OllamaDropToChoices()

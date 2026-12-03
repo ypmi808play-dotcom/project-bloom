@@ -18,6 +18,9 @@ namespace Bloom.AI
     /// - 例外は外に出さない。失敗は LlmResult.Ok = false で返す。
     /// - 接続の失敗（Ollama が落ちた・ポートが閉じた）か、連続 MaxConsecutiveFailures 回の失敗で IsAvailable = false にし、
     ///   以後のターンは自動で選択肢になる（50 M4-1 の完了条件）。ConnectAsync で再接続できる。
+    /// - 2026-12-03 追記: 一度つながった後に失敗で止まった場合は、RetryAfterMs たってから自動でもう一度だけ試す
+    ///   （配信モードの1学期通しで、一時的な10秒の停止の後、その学期の残りがずっとAIオフになったため）。
+    ///   試した1回が失敗すればすぐ止まり、また RetryAfterMs 待つ。
     /// </summary>
     public sealed class OllamaProvider : ILlmProvider, IDisposable
     {
@@ -32,6 +35,9 @@ namespace Bloom.AI
         readonly bool ownsHttp;
         volatile bool available;
         int consecutiveFailures;
+        bool everConnected;
+        long downSinceMs = -1;
+        static readonly Stopwatch Uptime = Stopwatch.StartNew();
 
         public string Host { get; private set; }
         public string Model { get; private set; }
@@ -42,7 +48,22 @@ namespace Bloom.AI
         public int ConnectTimeoutMs { get; set; } = 3000;
 
         public string Name { get { return "ollama:" + Model; } }
-        public bool IsAvailable { get { return available; } }
+        /// <summary>失敗で止まってから自動でもう一度試すまでの時間（ミリ秒）。0 以下なら自動では戻らない。</summary>
+        public int RetryAfterMs { get; set; } = 30000;
+        /// <summary>時計（ミリ秒）。テストで差し替える。</summary>
+        public Func<long> Clock { get; set; } = () => Uptime.ElapsedMilliseconds;
+
+        public bool IsAvailable { get { TryRecover(); return available; } }
+
+        /// <summary>止まってから RetryAfterMs たっていれば、次の1回だけ試せる状態に戻す（失敗すれば即座にまた止まる）。</summary>
+        void TryRecover()
+        {
+            if (available || !everConnected || RetryAfterMs <= 0 || downSinceMs < 0) return;
+            if (Clock() - downSinceMs < RetryAfterMs) return;
+            downSinceMs = -1;
+            Interlocked.Exchange(ref consecutiveFailures, MaxConsecutiveFailures - 1);
+            available = true;
+        }
         /// <summary>最後の失敗の理由（UI の「AI に接続できませんでした」の詳細・ログ用）。</summary>
         public string LastError { get; private set; } = "";
 
@@ -67,6 +88,7 @@ namespace Bloom.AI
         public async Task<bool> ConnectAsync(CancellationToken ct)
         {
             available = false;
+            downSinceMs = -1;
             if (IsBlockedModel(Model)) { LastError = "blocked model: " + Model; return false; }
             try
             {
@@ -94,6 +116,7 @@ namespace Bloom.AI
                 }
                 consecutiveFailures = 0;
                 LastError = "";
+                everConnected = true;
                 available = true;
                 return true;
             }
@@ -171,7 +194,7 @@ namespace Bloom.AI
 
         async Task<LlmResult> ChatAsync(LlmRequest request, bool json, Action<string> onToken, CancellationToken ct)
         {
-            if (!available) return LlmResult.Fail("unavailable");
+            if (!IsAvailable) return LlmResult.Fail("unavailable");
             if (request == null) return LlmResult.Fail("no request");
             var sw = Stopwatch.StartNew();
             long first = -1;
@@ -243,13 +266,13 @@ namespace Bloom.AI
         {
             LastError = error;
             int n = Interlocked.Increment(ref consecutiveFailures);
-            if (connectionLost || n >= MaxConsecutiveFailures) available = false;
+            if ((connectionLost || n >= MaxConsecutiveFailures) && available) { available = false; downSinceMs = Clock(); }
             return LlmResult.Fail(error, sw.ElapsedMilliseconds);
         }
 
         public async Task<EmbedResult> EmbedAsync(string text, CancellationToken ct)
         {
-            if (!available) return new EmbedResult { Ok = false, Error = "unavailable" };
+            if (!IsAvailable) return new EmbedResult { Ok = false, Error = "unavailable" };
             if (string.IsNullOrEmpty(EmbedModel)) return new EmbedResult { Ok = false, Error = "no embed model" };
             if (IsBlockedModel(EmbedModel)) return new EmbedResult { Ok = false, Error = "blocked model" };
             try

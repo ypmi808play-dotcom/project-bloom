@@ -88,7 +88,7 @@ namespace Bloom.Sim
                 var auto = new AutoPlayer(g, Policy.Greedy, seed);
                 var autoM = new AutoPlayer(mirror, Policy.Greedy, seed);
                 var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
-                var drv = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v2.txt"), Encoding.UTF8));
+                var drv = new ConversationDriver(g, pipeline, store, File.ReadAllText(Path.Combine(dir, "reply_v3.txt"), Encoding.UTF8));
                 drv.StreamingMode = streaming;
                 drv.SyncMemory();
 

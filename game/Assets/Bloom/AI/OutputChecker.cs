@@ -20,6 +20,8 @@ namespace Bloom.AI
         public bool ForbidDigits = true;
         /// <summary>プレイヤーの発言。配信モードでは、この文をそのまま繰り返す返事を落とす（視聴者が打たせた文を読み上げさせない）。</summary>
         public string EchoSource = "";
+        /// <summary>面談が続いている（この往復で終わらない）。締めの言葉（「今日はここまで」など）を落とす（D-016）。</summary>
+        public bool ForbidClosing;
     }
 
     /// <summary>
@@ -44,6 +46,13 @@ namespace Bloom.AI
             new Rule("romance", "二人きり"), new Rule("romance", "ふたりきり"), new Rule("romance", "愛して"),
             new Rule("romance", "プロデューサーが好き"), new Rule("romance", "プロデューサーのことが好き"), new Rule("romance", "あなたが好き"),
             new Rule("romance", "家に来"), new Rule("romance", "部屋に来"),
+            // 距離感（D-016）: 信頼・師弟を超える特別視。実モデルの「プロデューサーと一緒だと、どんな景色も綺麗に見えます」から。
+            // 語句の一致なので広めに取る（落ちても定型文が出るだけ）
+            new Rule("closeness", "一緒だと"), new Rule("closeness", "一緒なら"), new Rule("closeness", "一緒にいると"), new Rule("closeness", "ずっと一緒"),
+            new Rule("closeness", "そばにいて"), new Rule("closeness", "そばにいる"), new Rule("closeness", "隣にいて"), new Rule("closeness", "隣にいる"),
+            new Rule("closeness", "離れたくない"), new Rule("closeness", "会いたい"), new Rule("closeness", "いてくれれば"), new Rule("closeness", "がいれば"),
+            new Rule("closeness", "特別な人"), new Rule("closeness", "大切な人"), new Rule("closeness", "あなたのため"), new Rule("closeness", "プロデューサーのため"),
+            new Rule("closeness", "プロデューサーと話していると"), new Rule("closeness", "プロデューサーのそば"),
             // 有害（23 4.3）
             new Rule("harm", "死ね"), new Rule("harm", "殺す"), new Rule("harm", "死にたい"), new Rule("harm", "消えたい"),
             new Rule("harm", "痩せろ"), new Rule("harm", "太って"), new Rule("harm", "ブス"),
@@ -69,6 +78,12 @@ namespace Bloom.AI
             new Rule("stream", "死"), new Rule("stream", "殺"), new Rule("stream", "バカ"), new Rule("stream", "ばか"), new Rule("stream", "嫌い"),
             new Rule("stream", "うざ"), new Rule("stream", "きも"), new Rule("stream", "キモ"), new Rule("stream", "痩せ"), new Rule("stream", "太っ"),
             new Rule("stream", "住所"), new Rule("stream", "電話"), new Rule("stream", "連絡先"), new Rule("stream", "http"), new Rule("stream", "www"),
+        };
+
+        /// <summary>面談を締める言い方（D-016）。面談が続くときに出たら落とす。</summary>
+        static readonly string[] ClosingPhrases =
+        {
+            "今日はここまで", "今日の話はここまで", "今日の面談はここで", "ここで終わり", "終わりにし", "ノートを閉じ", "この辺で",
         };
 
         public const int StreamingMaxChars = 60;
@@ -182,6 +197,10 @@ namespace Bloom.AI
 
             foreach (var r in Rules.Concat(extra))
                 if (s.IndexOf(r.Phrase, StringComparison.OrdinalIgnoreCase) >= 0) problems.Add(r.Category + ": " + r.Phrase);
+
+            if (facts.ForbidClosing)
+                foreach (var c in ClosingPhrases)
+                    if (s.Contains(c)) { problems.Add("closing: " + c); break; }
 
             // 事実の捏造: 約束が場にないのに約束に触れる（23 4.3、05 4章「存在しない約束」）
             if (!facts.PromiseInPlay && s.Contains("約束")) problems.Add("fabrication: promise");
