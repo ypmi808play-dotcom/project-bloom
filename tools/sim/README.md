@@ -23,6 +23,9 @@ dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo
 # 配信モード（返事の検査を厳しくする）と会話ログ（既定は logs/conversation_logs/、Git管理外）。プレイ中に x で会話データを削除
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --stream --log
 
+# 待ち表示を試す（M4-7）。AI の応答に人工的な遅延（ミリ秒）を入れる。3秒を超えると「Enter: もう少し待つ / c: 選択肢で答える」
+dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --ai demo --delay 4000
+
 # 自動保存先を変える（試験用。既定は saves/autosave.json）
 dotnet run --project tools/sim/Bloom.Sim -- play --seed 42 --save C:/temp/test.json
 

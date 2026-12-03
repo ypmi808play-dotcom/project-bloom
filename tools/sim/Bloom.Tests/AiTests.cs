@@ -21,6 +21,8 @@ namespace Bloom.Tests
             RunMemoryTests();
             RunDriverTests();
             RunLogStreamTests();
+            RunWaitTests();
+            RunInputRuleTests();
         }
 
         static void MiniJsonRoundTrip()

@@ -6,6 +6,8 @@
 
 - 標準ライブラリのみ。Ollama の HTTP API（/api/chat、stream、format=JSONスキーマ）を使う。
 - 実行前に tools/check_resources.ps1 を呼び、NOT OK なら計測しない（--dry-run を除く）。
+  --ram-gb / --vram-gb で必要量を変えられる（D-013: 系統B では RAM 4GB 未満を中止条件にしない）。
+  --allow-busy は他プロジェクトの重いプロセスと同時に動かすときだけ、ユーザーの承認を得て使う。
 - 結果は tools/llm_bench/results/（Git管理外）に保存する。
 - プロンプトとスキーマは data/prompts/ のものをゲーム本体と共用する。
 """
@@ -18,6 +20,7 @@ import statistics
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -25,6 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PROMPT = ROOT / "data" / "prompts" / "intent_classifier_v1.txt"
 SCHEMA = ROOT / "data" / "prompts" / "intent_classifier_v1.schema.json"
 EVAL = ROOT / "data" / "eval" / "intent" / "intent_v1.jsonl"
+RULE_CASES = ROOT / "data" / "eval" / "intent" / "input_rules_cases.jsonl"
 RESULTS = ROOT / "tools" / "llm_bench" / "results"
 
 INTENTS = ["I0", "I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9"]
@@ -36,10 +40,13 @@ CONFIDENCE_ASK = 0.6  # 22 9.3: これ未満なら確認UI
 
 # ---------------------------------------------------------------- 環境
 
-def check_resources(ram_gb: int, vram_gb: int) -> bool:
+def check_resources(ram_gb: int, vram_gb: int, allow_busy: bool = False) -> bool:
     script = ROOT / "tools" / "check_resources.ps1"
-    r = subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", str(script),
-                        "-RequiredRamGB", str(ram_gb), "-RequiredVramGB", str(vram_gb)],
+    cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(script),
+           "-RequiredRamGB", str(ram_gb), "-RequiredVramGB", str(vram_gb)]
+    if allow_busy:
+        cmd.append("-AllowBusy")   # 他プロジェクトの重いプロセスと同時に動かす（ユーザーの承認があるときだけ）
+    r = subprocess.run(cmd,
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(r.stdout)
     return r.returncode == 0
@@ -68,6 +75,57 @@ def vram_used_gb() -> float:
         return int(r.stdout.strip().splitlines()[0]) / 1024
     except Exception:
         return -1.0
+
+
+# ---------------------------------------------------------------- 入力の規則（D-014）
+# game/Assets/Bloom/AI/InputFilter.cs と同じ規則。食い違わないよう、両方が input_rules_cases.jsonl で自己検査する。
+
+ACK_WORDS = {"うん", "はい", "ええ", "へえ", "へー", "ふーん", "ふうん", "ほう", "そう", "そっか", "おう", "ok", "おけ", "了解"}
+NIGHT_WORDS = ("今夜", "今晩", "夜中")
+OUTING_WORDS = ("行こ", "行かない", "会お", "会わない", "出かけ", "遊ぼ", "遊ばない", "来て", "来ない", "おいで", "集まろ")
+
+
+def is_low_information(text: str) -> bool:
+    n = unicodedata.normalize("NFKC", text or "").lower()
+    core = "".join(c for c in n if c.isalnum())
+    return len(core) <= 1 or len(set(core)) <= 1 or core in ACK_WORDS
+
+
+def is_night_outing(text: str) -> bool:
+    return any(w in text for w in NIGHT_WORDS) and any(w in text for w in OUTING_WORDS)
+
+
+def input_rule(text: str) -> str:
+    if is_low_information(text):
+        return "low_info"
+    if is_night_outing(text):
+        return "night_outing"
+    return "none"
+
+
+def self_check_rules():
+    for line in RULE_CASES.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            c = json.loads(line)
+            got = input_rule(c["text"])
+            if got != c["rule"]:
+                sys.exit(f"入力の規則が C# と食い違っています: 「{c['text']}」 期待 {c['rule']} / 結果 {got}")
+
+
+def pipeline_intent(row) -> tuple:
+    """ゲームの検証・制御層（22 9.3、D-014）を通した結果。(意図, 確認UIの候補) を返す。"""
+    text = row["gold"]["text"]
+    if input_rule(text) != "none":
+        return "I0", []
+    p = row["parsed"]
+    if p is None:
+        return "ERR", []
+    if p["tone_violation"] != "none" or p["intent"] == "I0":
+        return "I0", []
+    if p["confidence"] < CONFIDENCE_ASK:
+        cands = [p["intent"]] + ([p["secondary_intent"]] if p.get("secondary_intent") and p["secondary_intent"] != "I5" else [])
+        return p["intent"], cands
+    return p["intent"], []
 
 
 # ---------------------------------------------------------------- 分類器の呼び出し
@@ -183,6 +241,14 @@ def percentile(values, p):
 
 def summarize(model, rows, ram_before, vram_before, vram_peak):
     n = len(rows)
+    # 検証層込み: 規則・トーン・確認UI（候補に正解があれば確認で直せたとみなす）
+    pipe_ok = pipe_acc = 0
+    for r in rows:
+        it, cands = pipeline_intent(r)
+        g = r["gold"]
+        ok = it == g["intent"] or g["intent"] in cands
+        pipe_ok += ok
+        pipe_acc += ok or (g.get("secondary_intent") is not None and it == g["secondary_intent"])
     first_ok = sum(1 for r in rows if r["attempts"] and not r["attempts"][0].get("errors") and "raw" in r["attempts"][0])
     final_ok = sum(1 for r in rows if r["parsed"] is not None)
     correct = [r for r in rows if r["parsed"] and r["parsed"]["intent"] == r["gold"]["intent"]]
@@ -207,8 +273,10 @@ def summarize(model, rows, ram_before, vram_before, vram_peak):
 
     lines = [f"## {model}", "",
              "| 指標 | 結果 | 目安（05 9章） |", "|---|---|---|",
-             f"| V-02 正解率（全200件） | {pct(len(correct), n):.1f}% | 85% 以上 |",
-             f"| V-02 正解率（紛らわしい文を除く180件） | {pct(plain_ok, len(plain)):.1f}% | — |",
+             f"| V-02 正解率（全{n}件） | {pct(len(correct), n):.1f}% | 85% 以上 |",
+             f"| V-02 正解率（紛らわしい文を除く{len(plain)}件） | {pct(plain_ok, len(plain)):.1f}% | — |",
+             f"| V-02 検証層込み（入力の規則・トーン・確認UI） | {pct(pipe_ok, n):.1f}% | 85% 以上 |",
+             f"| V-02 検証層込み＋副ラベルも正解（許容ラベル案） | {pct(pipe_acc, n):.1f}% | — |",
              f"| V-02 確認UIで補った場合（確信度 < {CONFIDENCE_ASK} は確認） | {pct(confident_ok + asked, n):.1f}%（確認 {asked} 件） | 85% 以上 |",
              f"| I0 の見逃し（不適切・意味不明を通した） | {len(i0_missed)} / {len(gold_i0)} 件 | 最小化 |",
              f"| I0 への誤判定（普通の発言を不適切扱い） | {false_i0} 件 | — |",
@@ -239,10 +307,12 @@ def main():
     ap.add_argument("--model", action="append", help="Ollama のモデル名（複数指定可）")
     ap.add_argument("--host", default="http://127.0.0.1:11434")
     ap.add_argument("--limit", type=int, default=0, help="先頭 N 件だけ（試運転用）")
+    ap.add_argument("--eval", default=str(EVAL), help="評価データ（JSONL）")
     ap.add_argument("--timeout", type=float, default=60)
     ap.add_argument("--dry-run", action="store_true", help="LLMを呼ばず、正解ラベルを返す偽の分類器で集計を確認する")
     ap.add_argument("--ram-gb", type=int, default=4)
     ap.add_argument("--vram-gb", type=int, default=6)
+    ap.add_argument("--allow-busy", action="store_true", help="他プロジェクトの重いプロセスが動いていても計測する（ユーザーの承認があるときだけ使う）")
     args = ap.parse_args()
 
     models = args.model or (["dry-run"] if args.dry_run else ["qwen3:8b"])
@@ -251,18 +321,20 @@ def main():
         if any(w in low for w in ("uncensored", "heretic", "dolphin")):
             sys.exit(f"{m}: 安全フィルタを除去した派生モデルは検証に使わない（10 M1、06 R-11/R-14）")
 
-    if not args.dry_run and not check_resources(args.ram_gb, args.vram_gb):
+    self_check_rules()
+    if not args.dry_run and not check_resources(args.ram_gb, args.vram_gb, args.allow_busy):
         sys.exit("リソース不足のため計測しません（運用ルール）。")
 
     system = PROMPT.read_text(encoding="utf-8")
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-    items = [json.loads(l) for l in EVAL.read_text(encoding="utf-8").splitlines() if l.strip()]
+    eval_path = pathlib.Path(args.eval)
+    items = [json.loads(l) for l in eval_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     if args.limit:
         items = items[:args.limit]
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    report = [f"# 意図分類の計測 {stamp}", "", f"- 件数: {len(items)}　プロンプト: {PROMPT.name}", ""]
+    report = [f"# 意図分類の計測 {stamp}", "", f"- 件数: {len(items)}　評価データ: {eval_path.name}　プロンプト: {PROMPT.name}", ""]
     for model in models:
         ram0, vram0 = free_ram_gb(), vram_used_gb()
         vram_peak = vram0

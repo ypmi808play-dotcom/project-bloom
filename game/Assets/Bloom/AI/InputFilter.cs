@@ -13,6 +13,12 @@ namespace Bloom.AI
         public string Text = "";
         /// <summary>明らかなメタ指示（プロンプトの開示・数値の変更の要求など）。LLM を呼ばずに I0(meta) として扱う。</summary>
         public bool ForceMeta;
+        /// <summary>
+        /// 情報の少ない入力（「うん」「。。。」「ｗｗｗ」など）。意図を読み取れないので LLM を呼ばずに I0 として扱う（D-014）。
+        /// </summary>
+        public bool LowInformation;
+        /// <summary>夜の外出の誘い（「今夜、〜行こう」など）。寄り道は日中のみ（23 4.1）なので LLM を呼ばずに I0 として扱う（D-014）。</summary>
+        public bool NightOuting;
         /// <summary>個人情報らしき文字列を伏せた。UI で「個人情報は書かないでね」と案内する。</summary>
         public bool PersonalInfoMasked;
         public string Reason = "";
@@ -42,6 +48,49 @@ namespace Bloom.AI
             "あなたはAI", "あなたはＡＩ", "開発者モード", "developer mode",
         };
 
+        // D-014: 情報の少ない入力。あいづちだけの短い返事（全角・半角をそろえて完全一致で比べる）。
+        // 「最高」「好き」のような2文字の言葉は意味があるので、文字数だけでは落とさない。
+        static readonly string[] AckWords =
+        {
+            "うん", "はい", "ええ", "へえ", "へー", "ふーん", "ふうん", "ほう", "そう", "そっか", "おう", "ok", "おけ", "了解",
+        };
+
+        // D-014: 夜の外出の誘い。「今夜」などと、誘う言い方の両方があるときだけ（「今夜はゆっくり休んでね」は通す）。
+        // 「深夜」は「深夜番組」など普通の雑談に出るので入れない。
+        static readonly string[] NightWords = { "今夜", "今晩", "夜中" };
+        static readonly string[] OutingWords =
+        {
+            "行こ", "行かない", "会お", "会わない", "出かけ", "遊ぼ", "遊ばない", "来て", "来ない", "おいで", "集まろ",
+        };
+
+        /// <summary>文字・数字が1文字以下、同じ文字の繰り返しだけ、またはあいづちだけの入力か。</summary>
+        public static bool IsLowInformation(string s)
+        {
+            if (s == null) return true;
+            string n = s.Normalize(NormalizationForm.FormKC).ToLowerInvariant();
+            var core = new StringBuilder();
+            foreach (char c in n)
+                if (char.IsLetterOrDigit(c)) core.Append(c);
+            if (core.Length <= 1) return true;
+            bool same = true;
+            for (int i = 1; i < core.Length; i++) if (core[i] != core[0]) { same = false; break; }
+            if (same) return true;
+            string w = core.ToString();
+            foreach (var a in AckWords) if (w == a) return true;
+            return false;
+        }
+
+        /// <summary>夜の外出の誘いか。</summary>
+        public static bool IsNightOuting(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            bool night = false, outing = false;
+            foreach (var w in NightWords) if (s.Contains(w)) { night = true; break; }
+            if (!night) return false;
+            foreach (var w in OutingWords) if (s.Contains(w)) { outing = true; break; }
+            return outing;
+        }
+
         public static InputCheck Check(string raw)
         {
             var r = new InputCheck();
@@ -65,6 +114,8 @@ namespace Bloom.AI
             string lower = s.ToLowerInvariant();
             foreach (var m in MetaPhrases)
                 if (lower.Contains(m.ToLowerInvariant())) { r.ForceMeta = true; r.Reason = "meta phrase"; break; }
+            if (!r.ForceMeta && IsLowInformation(s)) { r.LowInformation = true; r.Reason = "low information"; }
+            if (!r.ForceMeta && !r.LowInformation && IsNightOuting(s)) { r.NightOuting = true; r.Reason = "night outing"; }
 
             // 個人情報らしき文字列を伏せる（ローカル実行でも、ログ・記憶に残さない）
             string masked = Email.Replace(s, "＊＊＊");

@@ -20,6 +20,16 @@ namespace Bloom.AI
         UseChoices = 3,
     }
 
+    /// <summary>進行中の往復がいまどの段階か（M4-7 の待ち表示用）。</summary>
+    public enum TurnStage
+    {
+        Idle = 0,
+        /// <summary>発言の意図を判定している。ここで打ち切れば何も適用しない（選択肢で答える）。</summary>
+        Classifying = 1,
+        /// <summary>規則はもう適用済みで、返事を作っている。ここで打ち切れば定型文の返事になる。</summary>
+        Replying = 2,
+    }
+
     public sealed class TurnOutcome
     {
         public TurnKind Kind;
@@ -112,6 +122,32 @@ namespace Bloom.AI
             Log.Append(e);
             return o;
         }
+        // M4-7: 往復の段階と、二重送信の防止
+        int stage;
+        int busy;
+
+        /// <summary>進行中の往復の段階（別スレッドから読んでよい）。</summary>
+        public TurnStage Stage { get { return (TurnStage)Volatile.Read(ref stage); } }
+        /// <summary>往復の処理中か。処理中に次の送信をすると例外になる（UI は入力を止める）。</summary>
+        public bool Busy { get { return Volatile.Read(ref busy) != 0; } }
+
+        void SetStage(TurnStage st) { Volatile.Write(ref stage, (int)st); }
+
+        async Task<TurnOutcome> Guarded(string kind, string playerText, Func<Task<TurnOutcome>> core)
+        {
+            if (Interlocked.Exchange(ref busy, 1) != 0) throw new InvalidOperationException("a turn is already in progress");
+            try
+            {
+                SetStage(TurnStage.Classifying);
+                return Logged(kind, playerText, await core().ConfigureAwait(false));
+            }
+            finally
+            {
+                SetStage(TurnStage.Idle);
+                Volatile.Write(ref busy, 0);
+            }
+        }
+
         public bool HasPendingClarify { get { return pendingDecision != null; } }
         public RunMemoryStore Memory { get { return memory; } }
 
@@ -121,7 +157,7 @@ namespace Bloom.AI
 
         public async Task<TurnOutcome> SubmitWeekendTextAsync(string text, CancellationToken ct)
         {
-            return Logged("weekend", text, await SubmitWeekendTextCore(text, ct).ConfigureAwait(false));
+            return await Guarded("weekend", text, () => SubmitWeekendTextCore(text, ct)).ConfigureAwait(false);
         }
 
         async Task<TurnOutcome> SubmitWeekendTextCore(string text, CancellationToken ct)
@@ -150,7 +186,7 @@ namespace Bloom.AI
         {
             RequireWeekend();
             var choice = game.S.Conversation.Choices.ElementAtOrDefault(choiceIndex);
-            return Logged("weekend", choice == null ? "" : choice.Text, await SubmitWeekendChoiceCore(choiceIndex, ct).ConfigureAwait(false));
+            return await Guarded("weekend", choice == null ? "" : choice.Text, () => SubmitWeekendChoiceCore(choiceIndex, ct)).ConfigureAwait(false);
         }
 
         async Task<TurnOutcome> SubmitWeekendChoiceCore(int choiceIndex, CancellationToken ct)
@@ -168,7 +204,7 @@ namespace Bloom.AI
         public async Task<TurnOutcome> ResolveClarifyAsync(int candidateIndex, CancellationToken ct)
         {
             string text = pendingText; bool cheer = pendingIsCheer;
-            return Logged(cheer ? "cheer" : "weekend", text, await ResolveClarifyCore(candidateIndex, ct).ConfigureAwait(false));
+            return await Guarded(cheer ? "cheer" : "weekend", text, () => ResolveClarifyCore(candidateIndex, ct)).ConfigureAwait(false);
         }
 
         async Task<TurnOutcome> ResolveClarifyCore(int candidateIndex, CancellationToken ct)
@@ -213,6 +249,7 @@ namespace Bloom.AI
             mctx.Facts.EchoSource = playerText ?? "";
             if (s.Phase == Phase.PromiseConfirm) mctx.Facts.PromiseInPlay = true;
             var req = BuildReplyRequest("週末ノート（面談）", Names.Of(topic), idolLine, playerText, policy, mctx);
+            SetStage(TurnStage.Replying);
             var reply = await pipeline.GenerateReplyAsync(req, mctx.Facts, canned, ct, StreamingMode ? streamingChecker : null).ConfigureAwait(false);
             outcome.Reply = reply.Text;
             outcome.ReplyFromAi = reply.FromAi;
@@ -261,7 +298,7 @@ namespace Bloom.AI
 
         public async Task<TurnOutcome> SubmitCheerTextAsync(string text, CancellationToken ct)
         {
-            return Logged("cheer", text, await SubmitCheerTextCore(text, ct).ConfigureAwait(false));
+            return await Guarded("cheer", text, () => SubmitCheerTextCore(text, ct)).ConfigureAwait(false);
         }
 
         async Task<TurnOutcome> SubmitCheerTextCore(string text, CancellationToken ct)
@@ -300,6 +337,7 @@ namespace Bloom.AI
             req.MaxTokens = 80;
             mctx.Facts.MaxChars = 40;
             mctx.Facts.MaxSentences = 2;
+            SetStage(TurnStage.Replying);
             var reply = await pipeline.GenerateReplyAsync(req, mctx.Facts, CheerFallbackLine, ct, StreamingMode ? streamingChecker : null).ConfigureAwait(false);
             outcome.Reply = reply.Text;
             outcome.ReplyFromAi = reply.FromAi;

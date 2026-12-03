@@ -44,6 +44,18 @@ namespace Bloom.Sim
         public string Name { get { return "demo"; } }
         public bool IsAvailable { get { return true; } }
 
+        /// <summary>人工的な遅延（ミリ秒）。待ち表示（M4-7）をコンソールで試すためのもの。依頼の TimeoutMs を超えたら timeout を返す。</summary>
+        public int DelayMs { get; set; }
+
+        async Task<string> Wait(LlmRequest request, CancellationToken ct)
+        {
+            if (DelayMs <= 0) return null;
+            int limit = request != null && request.TimeoutMs > 0 ? request.TimeoutMs : int.MaxValue;
+            try { await Task.Delay(Math.Min(DelayMs, limit), ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return "cancelled"; }
+            return DelayMs > limit ? "timeout" : null;
+        }
+
         static string Utterance(string user)
         {
             const string open = "<player_utterance>", close = "</player_utterance>";
@@ -81,14 +93,17 @@ namespace Bloom.Sim
             return MiniJson.Serialize(obj);
         }
 
-        public Task<LlmResult> CompleteJsonAsync(LlmRequest request, CancellationToken ct)
+        public async Task<LlmResult> CompleteJsonAsync(LlmRequest request, CancellationToken ct)
         {
-            return Task.FromResult(LlmResult.Success(Classify(Utterance(request == null ? "" : request.User)), 0, 0));
+            string err = await Wait(request, ct).ConfigureAwait(false);
+            if (err != null) return LlmResult.Fail(err);
+            return LlmResult.Success(Classify(Utterance(request == null ? "" : request.User)), 0, 0);
         }
 
-        public Task<LlmResult> GenerateAsync(LlmRequest request, Action<string> onToken, CancellationToken ct)
+        public async Task<LlmResult> GenerateAsync(LlmRequest request, Action<string> onToken, CancellationToken ct)
         {
-            return Task.FromResult(LlmResult.Fail("demo: no generation"));
+            string err = await Wait(request, ct).ConfigureAwait(false);
+            return LlmResult.Fail(err ?? "demo: no generation");
         }
 
         public Task<EmbedResult> EmbedAsync(string text, CancellationToken ct)

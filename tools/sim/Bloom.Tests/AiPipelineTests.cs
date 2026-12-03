@@ -140,7 +140,7 @@ namespace Bloom.Tests
             Eq(Intent.I1Encourage, d.Candidates[1], "second candidate");
             True(ConversationPipeline.ClarifyPhrase(Intent.I3Advise).Length > 0, "phrase");
             // しきい値ちょうどは確認しない
-            Eq(DecisionKind.Apply, Classify(NewPipeline(new FakeProvider().Respond(J("I3", 0.6))), "x").Kind, "0.6 applies");
+            Eq(DecisionKind.Apply, Classify(NewPipeline(new FakeProvider().Respond(J("I3", 0.6))), "発声から始めてみよう").Kind, "0.6 applies");
         }
 
         static void PipelineInputFilter()

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Bloom.AI;
 using Bloom.AI.Memory;
 using Bloom.Core;
@@ -14,6 +15,7 @@ namespace Bloom.Sim
     /// コンソール版。Unity の画面ができるまでの、ルール確認用の遊べる原型。
     /// 各フェーズの開始時に saves/autosave.json へ自動保存する（中断再開、M3-6）。
     /// --ai demo で週末ノートと本番直前のひとことに自由入力が出る（M4-4/5。分類は開発用のキーワード判定、返事は定型文）。
+    /// --delay ms で分類・返事に人工的な遅延を入れ、待ち表示（M4-7）を試せる。
     /// 実モデル（Ollama）の接続は系統B（50 6章）で追加する。
     /// </summary>
     public sealed class ConsolePlay
@@ -24,6 +26,7 @@ namespace Bloom.Sim
         Game g;
         ConversationDriver driver;   // null = AIオフ
         string lastReply;            // 自由入力・AI の返事（Game の定型文の代わりに表示する）
+        bool lastTurnAbandoned;      // 直前の往復を「選択肢で答える」・上限で打ち切った
 
         public ConsolePlay(GameData data, string root)
         {
@@ -37,7 +40,14 @@ namespace Bloom.Sim
             driver = null;
             if (mode != "demo") return;
             string dir = Path.Combine(root, "data", "prompts");
-            var pipeline = new ConversationPipeline(new DemoProvider(),
+            var demo = new DemoProvider();
+            string dv;
+            if (opts.TryGetValue("delay", out dv) && dv != "1")
+            {
+                demo.DelayMs = int.Parse(dv, CultureInfo.InvariantCulture);
+                Say("（開発用: AI の応答に " + demo.DelayMs + " ミリ秒の遅延を入れます）");
+            }
+            var pipeline = new ConversationPipeline(demo,
                 File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.txt"), Encoding.UTF8),
                 File.ReadAllText(Path.Combine(dir, "intent_classifier_v1.schema.json"), Encoding.UTF8));
             var store = new RunMemoryStore(g.S).WithKnownEntities(MemoryRules.KnownEntities(data));
@@ -251,12 +261,12 @@ namespace Bloom.Sim
                 string text = ReadFree();
                 if (text == null) return false;
                 if (text.Length == 0) return true;   // 何も書かなければ、もう一度この画面
-                var o = Await(driver.SubmitCheerTextAsync(text, CancellationToken.None));
+                var o = Turn(ct => driver.SubmitCheerTextAsync(text, ct));
                 if (o.Kind == TurnKind.NeedsClarify) o = Clarify(o);
                 if (o == null) return false;
                 if (o.Kind == TurnKind.UseChoices)
                 {
-                    Say("（うまく受け取れませんでした。選択肢から選んでください）");
+                    Say(lastTurnAbandoned ? "（選択肢から選んでください）" : "（うまく受け取れませんでした。選択肢から選んでください）");
                     int k2 = Ask(labels.GetRange(0, ch.Count).ToArray());
                     if (k2 < 0) return false;
                     ShowCheerBonus(g.Cheer(ch[k2].Intent));
@@ -456,18 +466,18 @@ namespace Bloom.Sim
                 string text = ReadFree();
                 if (text == null) return false;
                 if (text.Length == 0) return true;
-                o = Await(driver.SubmitWeekendTextAsync(text, CancellationToken.None));
+                o = Turn(ct => driver.SubmitWeekendTextAsync(text, ct));
                 if (o.Kind == TurnKind.NeedsClarify) o = Clarify(o);
                 if (o == null) return false;
                 if (o.Kind == TurnKind.UseChoices)
                 {
-                    Say("（うまく受け取れませんでした。選択肢から選んでください）");
+                    Say(lastTurnAbandoned ? "（選択肢から選んでください）" : "（うまく受け取れませんでした。選択肢から選んでください）");
                     int k2 = Ask(labels.GetRange(0, conv.Choices.Count).ToArray());
                     if (k2 < 0) return false;
-                    o = Await(driver.SubmitWeekendChoiceAsync(k2, CancellationToken.None));
+                    o = Turn(ct => driver.SubmitWeekendChoiceAsync(k2, ct));
                 }
             }
-            else o = Await(driver.SubmitWeekendChoiceAsync(k, CancellationToken.None));
+            else o = Turn(ct => driver.SubmitWeekendChoiceAsync(k, ct));
 
             if (o.PersonalInfoMasked) Say("（個人情報らしき部分は伏せて扱いました。ノートには書かないでね）");
             lastReply = o.Reply;
@@ -511,7 +521,7 @@ namespace Bloom.Sim
             Say("文:「……えっと。それは、どういう意味ですか？」");
             int k = Ask(labels.ToArray());
             if (k < 0) return null;
-            return Await(driver.ResolveClarifyAsync(k, CancellationToken.None));
+            return Turn(ct => driver.ResolveClarifyAsync(k, ct));
         }
 
         /// <summary>自由入力（120文字まで。UI で超過を入力させない、22 9.1）。空なら戻る、null なら中断。</summary>
@@ -531,7 +541,49 @@ namespace Bloom.Sim
         }
 
 
-        static T Await<T>(System.Threading.Tasks.Task<T> t) { return t.GetAwaiter().GetResult(); }
+        /// <summary>
+        /// 1往復を待ち表示つきで行う（M4-7、24 5章）。少し待つと「ノートに書いています」、
+        /// 3秒を超えたら「Enter: もう少し待つ / c: 選択肢で答える」をたずねる。入力が端末でない（パイプ）ときは自動で待つ。
+        /// </summary>
+        TurnOutcome Turn(Func<CancellationToken, Task<TurnOutcome>> turn)
+        {
+            lastTurnAbandoned = false;
+            bool interactive = !Console.IsInputRedirected;
+            using (var w = TurnWaiter.Start(turn, driver))
+            {
+                bool shownWriting = false, asked = false;
+                while (true)
+                {
+                    var st = w.Poll();
+                    if (st == WaitState.Done) break;
+                    if (!shownWriting && w.ElapsedMs >= 300) { Say("（" + data.Character.Name + "がノートに書いています……）"); shownWriting = true; }
+                    if (st == WaitState.Slow)
+                    {
+                        if (!interactive) { Say("（時間がかかっています。もう少し待ちます）"); w.WaitMore(); }
+                        else
+                        {
+                            if (!asked)
+                            {
+                                Say(w.Stage == TurnStage.Replying
+                                    ? "（時間がかかっています。Enter: もう少し待つ / c: 返事を待たずに進む）"
+                                    : "（時間がかかっています。Enter: もう少し待つ / c: 選択肢で答える）");
+                                asked = true;
+                            }
+                            if (Console.KeyAvailable)
+                            {
+                                var key = Console.ReadKey(true);
+                                if (key.KeyChar == 'c' || key.KeyChar == 'C') w.AnswerWithChoices();
+                                else if (key.Key == ConsoleKey.Enter) { w.WaitMore(); asked = false; Say("（もう少し待ちます）"); }
+                            }
+                        }
+                    }
+                    Thread.Sleep(50);
+                }
+                if (w.TimedOut) Say("（時間がかかりすぎたので、待つのをやめました）");
+                lastTurnAbandoned = w.AbandonedByPlayer || w.TimedOut;
+                return w.Task.GetAwaiter().GetResult();
+            }
+        }
 
         bool TermEnd()
         {

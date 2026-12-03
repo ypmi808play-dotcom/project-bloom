@@ -144,6 +144,14 @@ namespace Bloom.AI
                 meta.PersonalInfoMasked = input.PersonalInfoMasked;
                 return meta;
             }
+            // D-014: 情報の少ない入力・夜の外出の誘いは、分類せずに話題を戻す（決定的な規則。LLM の見逃しを補う）
+            if (input.LowInformation || input.NightOuting)
+            {
+                var rd = Make(DecisionKind.Redirect, "input: " + input.Reason);
+                rd.Tone = input.NightOuting ? ToneViolation.Other : ToneViolation.None;
+                rd.PersonalInfoMasked = input.PersonalInfoMasked;
+                return rd;
+            }
             if (!llm.IsAvailable) return Make(DecisionKind.Fallback, "ai unavailable");
 
             // 分類 ＋ ② スキーマ検証（失敗したら1回だけ再試行）

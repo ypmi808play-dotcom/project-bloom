@@ -157,7 +157,8 @@ namespace Bloom.Tests
             var fake = new FakeProvider().Respond(J("I0", 0.95, "romance"));
             var drv = NewDriver(g, fake);
             var topic = g.S.Conversation.Topic;
-            var o = W(drv.SubmitWeekendTextAsync("今夜、二人きりで会おうよ", CancellationToken.None));
+            // 「今夜」を含む誘いは入力の規則（D-014）で先に止まるので、分類器が見つけるトーン違反の例は夜を含まない文にする
+            var o = W(drv.SubmitWeekendTextAsync("二人きりで会おうよ", CancellationToken.None));
             Eq(TurnKind.Redirected, o.Kind, "redirected");
             Eq(Intent.I0.ToString(), g.S.Events.Last(e => e.Kind == "conversation_turn").Get("intent"), "I0 applied by rules");
             True(!o.ReplyFromAi, "canned reply");
