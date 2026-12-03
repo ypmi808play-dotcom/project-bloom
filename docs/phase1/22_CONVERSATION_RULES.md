@@ -156,11 +156,13 @@
 {
   "intent": "I1|I2|I3|I4|I5|I6|I7|I8|I9|I0",
   "secondary_intent": "I1|...|I9|null",
-  "promise": { "kind": "P1|P2|P3|P5|null", "week": "integer|null", "text": "string(<=40)" },
+  "promise": { "kind": "P1|P2|P3|P4|P5|null", "text": "string(<=40)|null" },
   "tone_violation": "none|romance|harm|meta|other",
   "confidence": "number 0.0-1.0"
 }
 ```
+
+- 2026-12-03 改訂: `kind` に P4（本番を見届ける）を追加。`week` は削除（期限は約束の種類ごとに規則で決まるため、7章）。実装: `data/prompts/intent_classifier_v1.schema.json`。
 
 ### 9.3 検証（ゲーム側、05 4章）
 1. JSONとして読めない／スキーマ違反 → 1回だけ再試行 → なお失敗なら「選択肢で答える」UIに切り替え。

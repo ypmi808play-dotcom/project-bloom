@@ -213,6 +213,8 @@ namespace Bloom.Core
         public int AuditionScore = -1;
         public int LiveScore = -1;
         public int CardsPlayed;
+        /// <summary>練習・本番で過ごしたターン数の合計（シミュレータ指標「1ターンあたりの使用枚数」用）。</summary>
+        public int BattleTurns;
         public int TermScore;
         public Rank FinalRank;
         public string Carryover = "";

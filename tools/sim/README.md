@@ -6,7 +6,8 @@ M3 のゲームロジック検証用ツール。ゲームロジック本体は `
 |---|---|
 | `Bloom.Core/` | `game/Assets/Bloom/Core` を .NET Standard 2.1／C# 9（Unity と同じ制約）でビルドする |
 | `Bloom.Sim/` | コンソール版（`play`）、バランスシミュレータ（`sim`、方策は Random／Greedy／GreedyNoFlow／Planner／PlannerNoFlow）、1ランの自動プレイ（`auto`） |
-| `Bloom.Tests/` | 外部パッケージなしの自己テスト |
+| `Bloom.AI/` | `game/Assets/Bloom/AI`（M4 の AI 層: プロバイダー抽象化・検証・制御層）を同じ制約でビルドする。参照は `Bloom.Core` のみ |
+| `Bloom.Tests/` | 外部パッケージなしの自己テスト（M3 のルール＋M4 の AI 層。AI 層は実モデルを使わず Fake で試す） |
 
 ```powershell
 # 自己テスト（失敗があれば終了コード 1）

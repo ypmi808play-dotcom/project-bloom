@@ -179,6 +179,18 @@ M5                                                      ████████
 
 **Gate 4:** AI有効時に1学期を通しで遊べ、AIの出力がゲーム数値を直接変える経路がないことをテストで確認。応答時間がV-04の目安内。
 
+#### M4 進捗（2026-12-03、計画: [50_M4_PLAN.md](50_M4_PLAN.md)）
+
+| タスク | 状態 | 場所 |
+|---|---|---|
+| M4-0 M1 最小検証 | 評価データ 200件（**ラベルはユーザー確認待ち**）・分類プロンプト・計測ハーネスを用意。実測は RAM 不足（空き 2.7GB／必要 4GB）で**保留** | `data/eval/intent/`、`data/prompts/`、`tools/llm_bench/bench_intent.py` |
+| M4-1 プロバイダー抽象化 | `ILlmProvider`、AIオフ、テスト用 Fake、依存のない JSON 読み書きを実装。**Ollama 実装は M4-0 の結果待ち** | `game/Assets/Bloom/AI/` |
+| M4-2 検証・制御層 | 実装済み（入力フィルタ → 分類の再試行1回 → スキーマ検証 → トーン → 信頼度 → 約束の照合 → 応答の出力検査と再生成1回 → 定型文） | `ConversationPipeline.cs`、`Classification.cs`、`InputFilter.cs`、`OutputChecker.cs` |
+| M4-9 検証層のテスト | 12件追加（壊れた・範囲外の出力、トーン違反、確認UI、入力フィルタ、出力検査、**数値の独立性**、依存の向き） | `tools/sim/Bloom.Tests/AiTests.cs`、`AiPipelineTests.cs` |
+
+- `Bloom.AI` は `Bloom.Core` だけを参照する（asmdef・csproj とテストで確認）。AI はゲーム状態に触れず、意図ラベルを返すだけ。数値は `Game.AnswerWithIntent` から規則表で変わる。
+- 自己テストは計 27件（M3 の 15件はそのまま通る）。
+
 ### M5 MVP統合・プレイテスト（第17〜22週）→ Gate 5
 
 | タスク | 内容 |

@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="../Bloom.Core/Bloom.Core.csproj" />
     <ProjectReference Include="../Bloom.Sim/Bloom.Sim.csproj" />
+    <ProjectReference Include="../Bloom.AI/Bloom.AI.csproj" />
   </ItemGroup>
 </Project>

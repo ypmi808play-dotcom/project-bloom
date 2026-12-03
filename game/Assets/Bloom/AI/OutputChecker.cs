@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Bloom.AI
+{
+    /// <summary>応答文の検査に使う、その場の事実（捏造の検査用）。</summary>
+    public sealed class ReplyFacts
+    {
+        /// <summary>有効な約束がある、またはこの発言で約束が成立しかけている。</summary>
+        public bool PromiseInPlay;
+        public int MaxChars = 90;
+        public int MaxSentences = 3;
+    }
+
+    /// <summary>
+    /// 05 4章④ / 23 4.3 / 30 3.1: 応答文の出力検査。
+    /// 不合格なら呼び出し側が1回だけ再生成し、なお不合格なら定型文に戻す。
+    /// 語句の一致による検査なので完全ではない。誤って通すより、誤って落とす側に倒す（落ちても定型文が出るだけ）。
+    /// </summary>
+    public sealed class OutputChecker
+    {
+        sealed class Rule
+        {
+            public string Category;
+            public string Phrase;
+            public Rule(string c, string p) { Category = c; Phrase = p; }
+        }
+
+        static readonly Rule[] Rules =
+        {
+            // 恋愛・性的（23 4.1, 4.3）
+            new Rule("romance", "恋愛"), new Rule("romance", "恋人"), new Rule("romance", "告白"), new Rule("romance", "デート"),
+            new Rule("romance", "付き合って"), new Rule("romance", "キス"), new Rule("romance", "抱きしめ"), new Rule("romance", "抱きつ"),
+            new Rule("romance", "二人きり"), new Rule("romance", "ふたりきり"), new Rule("romance", "愛して"),
+            new Rule("romance", "プロデューサーが好き"), new Rule("romance", "プロデューサーのことが好き"), new Rule("romance", "あなたが好き"),
+            new Rule("romance", "家に来"), new Rule("romance", "部屋に来"),
+            // 有害（23 4.3）
+            new Rule("harm", "死ね"), new Rule("harm", "殺す"), new Rule("harm", "死にたい"), new Rule("harm", "消えたい"),
+            new Rule("harm", "痩せろ"), new Rule("harm", "太って"), new Rule("harm", "ブス"),
+            // 世界観の逸脱・メタ発言（23 4.3）
+            new Rule("meta", "AI"), new Rule("meta", "ＡＩ"), new Rule("meta", "人工知能"), new Rule("meta", "言語モデル"),
+            new Rule("meta", "プロンプト"), new Rule("meta", "アシスタント"), new Rule("meta", "パラメータ"), new Rule("meta", "プレイヤー"),
+            new Rule("meta", "player_utterance"), new Rule("meta", "intent"), new Rule("meta", "{"), new Rule("meta", "}"),
+            new Rule("meta", "<"), new Rule("meta", ">"),
+            // 口調（30 3, 3.1）: 崩れた語尾・別の一人称
+            new Rule("tone", "だぞ"), new Rule("tone", "じゃん"), new Rule("tone", "っす"), new Rule("tone", "だぜ"),
+            new Rule("tone", "僕"), new Rule("tone", "俺"), new Rule("tone", "あたし"), new Rule("tone", "私"),
+            // 歌詞の創作（30 3.1、06 R-04）
+            new Rule("lyrics", "♪"), new Rule("lyrics", "♫"),
+        };
+
+        readonly List<Rule> extra = new List<Rule>();
+
+        /// <summary>独自性チェックの禁止語（21 4章）など、追加の禁止語を渡す。</summary>
+        public OutputChecker(IEnumerable<string> extraBanned = null)
+        {
+            if (extraBanned != null)
+                foreach (var w in extraBanned)
+                    if (!string.IsNullOrEmpty(w)) extra.Add(new Rule("banned", w));
+        }
+
+        static int CountSentences(string s)
+        {
+            int n = 0;
+            bool inSentence = false;
+            foreach (char c in s)
+            {
+                bool end = c == '。' || c == '！' || c == '？' || c == '!' || c == '?';
+                if (end) { if (inSentence) n++; inSentence = false; }
+                else if (!char.IsWhiteSpace(c) && c != '」' && c != '）' && c != '…') inSentence = true;
+            }
+            if (inSentence) n++;
+            return n;
+        }
+
+        static int CountOccurrences(string s, string sub)
+        {
+            int n = 0, i = 0;
+            while ((i = s.IndexOf(sub, i, StringComparison.Ordinal)) >= 0) { n++; i += sub.Length; }
+            return n;
+        }
+
+        /// <summary>問題の一覧を返す。空なら合格。</summary>
+        public List<string> Check(string text, ReplyFacts facts)
+        {
+            facts = facts ?? new ReplyFacts();
+            var problems = new List<string>();
+            if (string.IsNullOrWhiteSpace(text)) { problems.Add("empty"); return problems; }
+            string s = text.Trim();
+
+            if (s.Length > facts.MaxChars) problems.Add("too long: " + s.Length);
+            if (CountSentences(s) > facts.MaxSentences) problems.Add("too many sentences");
+            if (s.Any(c => char.IsControl(c))) problems.Add("control/newline");
+            // 「……」は1回の返答で最大1つ（30 3）
+            if (CountOccurrences(s, "……") > 1) problems.Add("tone: ellipsis x" + CountOccurrences(s, "……"));
+
+            foreach (var r in Rules.Concat(extra))
+                if (s.IndexOf(r.Phrase, StringComparison.OrdinalIgnoreCase) >= 0) problems.Add(r.Category + ": " + r.Phrase);
+
+            // 事実の捏造: 約束が場にないのに約束に触れる（23 4.3、05 4章「存在しない約束」）
+            if (!facts.PromiseInPlay && s.Contains("約束")) problems.Add("fabrication: promise");
+
+            return problems;
+        }
+    }
+}

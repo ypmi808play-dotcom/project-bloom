@@ -20,7 +20,7 @@ namespace Bloom.Sim
             public int[] RankCounts = new int[4];
             public List<int> LiveScores = new List<int>();
             public List<int> AuditionScores = new List<int>();
-            public double PerfectRate, StageZeroRate;
+            public double PerfectRate, StageZeroRate, AvgCardsPerTurn;
             public double AvgThoughts, AvgPromisesKept, AvgPromisesBroken;
         }
 
@@ -29,6 +29,7 @@ namespace Bloom.Sim
             var sum = new Summary { Policy = policy, Runs = runs };
             int passed = 0;
             int studios = 0, perfect = 0, stage0 = 0;
+            long totalCards = 0, totalTurns = 0;
             double aud = 0, live = 0, term = 0, cards = 0, trust = 0, thoughts = 0, kept = 0, broken = 0;
             for (int i = 0; i < runs; i++)
             {
@@ -39,6 +40,7 @@ namespace Bloom.Sim
                 sum.LiveScores.Add(s.LiveScore);
                 sum.AuditionScores.Add(s.AuditionScore);
                 thoughts += s.Thoughts.Count;
+                totalCards += s.CardsPlayed; totalTurns += s.BattleTurns;
                 foreach (var e in s.Events)
                     if (e.Kind == "studio") { studios++; if (e.Get("stage") == "3") perfect++; if (e.Get("stage") == "0") stage0++; }
                 kept += s.Events.Count(e => e.Kind == "promise_kept");
@@ -48,6 +50,7 @@ namespace Bloom.Sim
             sum.AvgAudition = aud / runs; sum.AvgLive = live / runs; sum.AvgTermScore = term / runs;
             sum.AvgCards = cards / runs; sum.AvgTrust = trust / runs;
             sum.AvgThoughts = thoughts / runs; sum.AvgPromisesKept = kept / runs; sum.AvgPromisesBroken = broken / runs;
+            sum.AvgCardsPerTurn = totalTurns > 0 ? (double)totalCards / totalTurns : 0;
             sum.PerfectRate = studios > 0 ? (double)perfect / studios : 0;
             sum.StageZeroRate = studios > 0 ? (double)stage0 / studios : 0;
             sum.LiveScores.Sort();
@@ -74,7 +77,7 @@ namespace Bloom.Sim
             sb.AppendLine("- 実行: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "　ラン数: " + runs + "／方策　開始シード: " + seed);
             sb.AppendLine("- 数値はすべて仮（25_MVP_CONTENT_AND_RULES）。方策は AutoPlayer の簡単な規則で、上手な人のプレイではない。");
             sb.AppendLine();
-            sb.AppendLine("| 方策 | 審査合格率 | 審査 平均 | 審査 p10/p50/p90 | ライブ 平均 | ライブ p10/p50/p90 | 芽 | 蕾 | 咲 | 満開 | 学期スコア 平均 | 信頼 平均 | 使用メニュー数 | 想い | 約束 守/破 | 練習 Perfect／未達 |");
+            sb.AppendLine("| 方策 | 審査合格率 | 審査 平均 | 審査 p10/p50/p90 | ライブ 平均 | ライブ p10/p50/p90 | 芽 | 蕾 | 咲 | 満開 | 学期スコア 平均 | 信頼 平均 | 使用メニュー数（1ターンあたり） | 想い | 約束 守/破 | 練習 Perfect／未達 |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
             foreach (var s in sums)
             {
@@ -83,7 +86,7 @@ namespace Bloom.Sim
                   .Append(" | ").Append(F(s.AvgLive)).Append(" | ")
                   .Append(Percentile(s.LiveScores, 0.1)).Append(" / ").Append(Percentile(s.LiveScores, 0.5)).Append(" / ").Append(Percentile(s.LiveScores, 0.9));
                 for (int r = 0; r < 4; r++) sb.Append(" | ").Append(Pct((double)s.RankCounts[r] / s.Runs));
-                sb.Append(" | ").Append(F(s.AvgTermScore)).Append(" | ").Append(F(s.AvgTrust)).Append(" | ").Append(F(s.AvgCards))
+                sb.Append(" | ").Append(F(s.AvgTermScore)).Append(" | ").Append(F(s.AvgTrust)).Append(" | ").Append(F(s.AvgCards)).Append("（").Append(s.AvgCardsPerTurn.ToString("0.00", CultureInfo.InvariantCulture)).Append("）")
                   .Append(" | ").Append(F(s.AvgThoughts)).Append(" | ").Append(F(s.AvgPromisesKept)).Append(" / ").Append(F(s.AvgPromisesBroken))
                   .Append(" | ").Append(Pct(s.PerfectRate)).Append(" / ").Append(Pct(s.StageZeroRate)).AppendLine(" |");
             }
@@ -105,7 +108,8 @@ namespace Bloom.Sim
                 sb.AppendLine("| 貪欲方策のライブ評価: 蕾 | 50% | " + Pct(bud) + " | " + Judge(bud, 0.40, 0.60) + " |");
                 sb.AppendLine("| 貪欲方策のライブ評価: 咲 | 35% | " + Pct(bloom) + " | " + Judge(bloom, 0.25, 0.45) + " |");
                 sb.AppendLine("| 貪欲方策のライブ評価: 満開 | 5% 未満 | " + Pct(full) + " | " + (full < 0.05 ? "OK" : "NG") + " |");
-                sb.AppendLine("| 1ランの使用メニュー数 | 120〜160 | " + F(greedy.AvgCards) + " | " + Judge(greedy.AvgCards, 120, 160) + " |");
+                sb.AppendLine("| 1ターンあたりの使用メニュー数 | 3〜4 枚（D-011） | " + greedy.AvgCardsPerTurn.ToString("0.00", CultureInfo.InvariantCulture) + " | " + Judge(greedy.AvgCardsPerTurn, 3, 4) + " |");
+                sb.AppendLine("| 1ランの使用メニュー数 | 参考（練習を選んだ週の数で変わる） | " + F(greedy.AvgCards) + " | — |");
             }
             if (greedy != null && noflow != null && noflow.AvgLive > 0)
             {

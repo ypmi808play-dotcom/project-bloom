@@ -12,7 +12,7 @@ namespace Bloom.Tests
     /// 外部パッケージなしの自己テスト。失敗があれば終了コード 1。
     ///   dotnet run --project tools/sim/Bloom.Tests
     /// </summary>
-    public static class Program
+    public static partial class Program
     {
         static int passed, failed;
         static GameData data;
@@ -39,6 +39,7 @@ namespace Bloom.Tests
             Run("balance: 貪欲方策の審査合格率とライブ評価が目標の範囲（25 7章）", BalanceTargets);
             Run("run: 手帳は12件以内でイベントに裏付けられる", NotebookFromEvents);
             Run("originality: 禁止語がゲーム内文言に含まれない（21 4章）", BannedTerms);
+            RunAiTests();
 
             Console.WriteLine();
             Console.WriteLine("passed " + passed + ", failed " + failed);
@@ -327,6 +328,7 @@ namespace Bloom.Tests
             True(full < 0.05, "greedy full bloom " + full);
             True(sprout < 0.30, "greedy sprout " + sprout);
             True(g.AvgTrust >= 60 && g.AvgTrust <= 90, "greedy trust " + g.AvgTrust);
+            True(g.AvgCardsPerTurn >= 3 && g.AvgCardsPerTurn <= 4, "greedy cards per turn " + g.AvgCardsPerTurn + " (D-011: 3〜4)");
             var rnd = SimRunner.Run(data, Policy.Random, 400, 1);
             True(rnd.AuditionPassRate <= 0.15, "random audition pass " + rnd.AuditionPassRate + " (D-009: 15% 以下)");
             var p = SimRunner.Run(data, Policy.Planner, 200, 1);
@@ -360,6 +362,9 @@ namespace Bloom.Tests
             var files = new List<string>();
             files.AddRange(Directory.GetFiles(Path.Combine(root, "game", "Assets", "Bloom"), "*.cs", SearchOption.AllDirectories));
             files.AddRange(Directory.GetFiles(Path.Combine(root, "data"), "*.csv", SearchOption.AllDirectories));
+            // M4: LLM に渡すプロンプトと評価データも対象（AI の出力に禁止語が混ざる原因になるため）
+            files.AddRange(Directory.GetFiles(Path.Combine(root, "data"), "*.txt", SearchOption.AllDirectories));
+            files.AddRange(Directory.GetFiles(Path.Combine(root, "data"), "*.jsonl", SearchOption.AllDirectories));
             files.AddRange(Directory.GetFiles(Path.Combine(root, "tools", "sim"), "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !f.EndsWith("Bloom.Tests" + Path.DirectorySeparatorChar + "Program.cs", StringComparison.Ordinal)));
             var hits = new List<string>();

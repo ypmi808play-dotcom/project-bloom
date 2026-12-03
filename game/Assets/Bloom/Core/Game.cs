@@ -391,6 +391,7 @@ namespace Bloom.Core
         {
             var b = S.Battle;
             S.CardsPlayed += b.CardsPlayed;
+            S.BattleTurns += b.MaxTurns;
             S.ShrineTension = S.ShrineTension && !b.IsPerformance;
             switch (b.Kind)
             {
